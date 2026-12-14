@@ -1,6 +1,6 @@
 # md-study-engine
 
-A local-first web server for **Markdown-based mock exams, quizzes, and flashcards** with an LLM grading loop (built for Obsidian, Claude, ChatGPT, Gemini, or local LLMs).
+A local-first **companion app for Obsidian and LLM tools like Claude Code / Cowork** — built for university students who already share their module folders with LLMs. Turn plain Markdown study material into interactive **mock exams, quizzes, and flashcards** with a file-based LLM grading loop.
 
 **Core principle:** Plain Markdown files are the single source of truth — no database, no cloud lock-in, and zero external CDNs.
 
