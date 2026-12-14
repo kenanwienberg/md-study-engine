@@ -12,6 +12,35 @@ LLM or you write a mock exam (quizzes/*.md)
         → Server displays feedback & updates analytics.md to generate targeted follow-up exams
 ```
 
+## Quick Start
+
+### Option 1: One-Paste Setup with Your AI Agent *(Recommended)*
+
+Using **Claude Code, Antigravity, Cowork, Codex, Cursor**, or another coding agent? Just paste this prompt:
+
+```text
+Read https://raw.githubusercontent.com/kenanwienberg/md-study-engine/main/AGENTS.md and set up md-study-engine for my study folder.
+```
+
+Your agent will install `uv` (if needed), clone the repo locally, initialize your Obsidian/study data folder, configure `config.toml`, optionally generate your first mock exam from your notes, and start the server. See [`AGENTS.md`](AGENTS.md) for the exact playbook.
+
+### Option 2: Manual Setup
+
+Prerequisite: [uv](https://docs.astral.sh/uv/) (Python >= 3.12 is managed automatically).
+
+```bash
+git clone https://github.com/kenanwienberg/md-study-engine.git
+cd md-study-engine
+uv run md-study-engine
+```
+
+Or launch with a double-click:
+- **macOS:** `start.command`
+- **Windows:** `start.bat`
+- **Linux:** `start.sh`
+
+On first launch, the web UI asks you to pick your data folder (for example, inside an Obsidian vault or synced folder) and automatically creates `quizzes/`, `sessions/`, `reviews/`, `error-types.md`, and `FORMAT.md` without overwriting existing files.
+
 ## Why md-study-engine?
 
 - **Markdown as the single source of truth:** Every quiz, session, review, and error-type catalog is regular Obsidian-compatible Markdown with YAML frontmatter (`format: 1`), deterministic serialization, and lossless blockquote round-tripping.
@@ -24,7 +53,24 @@ LLM or you write a mock exam (quizzes/*.md)
 - **LLM Review & Weakness Analytics:** Fault-tolerant parsing of LLM grading files, color-coded error-type badges from `error-types.md`, actionable study recommendations, sortable weakness tables, and auto-updated `analytics.md`.
 - **CLI Validator:** `uv run md-study-engine check <file|folder>` validates quizzes, sessions, reviews, and `error-types.md` across your vault.
 
+## File Formats, Agent Guide & Roadmap
+
+- AI agent setup & daily study-loop playbook: [`AGENTS.md`](AGENTS.md)
+- Full Markdown specification & LLM grading format: [`FORMAT.md`](FORMAT.md)
+- Planned milestones & long-term Obsidian plugin vision: [`ROADMAP.md`](ROADMAP.md)
+
+## Development & Tests
+
+```bash
+uv sync
+uv run pytest -v
+uv run md-study-engine check tests/examples/quiz_valid.md
+```
+
 ## Example Quiz File
+
+<details>
+<summary>Show minimal quiz Markdown example</summary>
 
 ```markdown
 ---
@@ -68,45 +114,4 @@ The server embeds an unpredictable per-session/per-request secret token in state
 - 1 pt: explains why cross-origin attacker cannot read/supply it
 ```
 
-## Quick Start
-
-### Option 1: One-Paste Setup with Your AI Agent *(Recommended)*
-
-Using **Claude Code, Antigravity, Cowork, Codex, Cursor**, or another coding agent? Just paste this prompt:
-
-```text
-Read https://raw.githubusercontent.com/kenanwienberg/md-study-engine/main/AGENTS.md and set up md-study-engine for my study folder.
-```
-
-Your agent will install `uv` (if needed), clone the repo locally, initialize your Obsidian/study data folder, configure `config.toml`, optionally generate your first mock exam from your notes, and start the server. See [`AGENTS.md`](AGENTS.md) for the exact playbook.
-
-### Option 2: Manual Setup
-
-Prerequisite: [uv](https://docs.astral.sh/uv/) (Python >= 3.12 is managed automatically).
-
-```bash
-git clone https://github.com/kenanwienberg/md-study-engine.git
-cd md-study-engine
-uv run md-study-engine
-```
-
-Or launch with a double-click:
-- **macOS:** `start.command`
-- **Windows:** `start.bat`
-- **Linux:** `start.sh`
-
-On first launch, the web UI asks you to pick your data folder (for example, inside an Obsidian vault or synced folder) and automatically creates `quizzes/`, `sessions/`, `reviews/`, `error-types.md`, and `FORMAT.md` without overwriting existing files.
-
-## File Formats, Agent Guide & Roadmap
-
-- AI agent setup & daily study-loop playbook: [`AGENTS.md`](AGENTS.md)
-- Full Markdown specification & LLM grading format: [`FORMAT.md`](FORMAT.md)
-- Planned milestones & long-term Obsidian plugin vision: [`ROADMAP.md`](ROADMAP.md)
-
-## Development & Tests
-
-```bash
-uv sync
-uv run pytest -v
-uv run md-study-engine check tests/examples/quiz_valid.md
-```
+</details>
