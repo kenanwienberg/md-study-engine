@@ -84,7 +84,7 @@
             data-mc-opt
             {{ 'checked' if letter in a.selected else '' }}
           >
-          <span>{{ opt_text }}</span>
+          <span>{{ opt_text|md_inline }}</span>
         </label>
         {% endfor %}
       </div>

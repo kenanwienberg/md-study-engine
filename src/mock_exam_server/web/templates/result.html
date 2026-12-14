@@ -153,7 +153,7 @@
     <div class="mc-option {{ 'correct' if is_correct else ('incorrect' if is_selected and not is_correct else '') }}" style="cursor:default;">
       <strong>{{ letter }}.</strong>
       <div style="flex:1;">
-        {{ opt_text }}
+        {{ opt_text|md_inline }}
         {% if is_selected and is_correct %}
         <span class="badge badge-ok" style="margin-left:0.4rem;">Your choice · Correct</span>
         {% elif is_selected and not is_correct %}
