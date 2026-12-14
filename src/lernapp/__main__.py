@@ -1,17 +1,20 @@
-"""Kommandozeilen-Einstiegspunkt fuer die Lern-App (lernapp pruefen / starten)."""
+"""Kommandozeilen-Einstiegspunkt fuer die Lern-App (lernapp starten / pruefen)."""
 
 from __future__ import annotations
 
 import argparse
 import sys
+import threading
+import time
+import webbrowser
 from pathlib import Path
 
 from lernapp import __version__
+from lernapp.config import lade_config
 from lernapp.formate.bewertung import parse_bewertung, pruefe_bewertung
 from lernapp.formate.fehlertypen import parse_fehlertypen
 from lernapp.formate.gemeinsam import (
     FormatException,
-    FormatFehler,
     erkenne_dokumenttyp,
 )
 from lernapp.formate.modelle import Bewertung, FehlertypenKatalog, Quiz, Sitzung
@@ -104,6 +107,9 @@ def pruefe_pfade(pfade: list[Path]) -> tuple[int, list[str], list[str]]:
                 )
             continue
 
+        if doktyp == "auswertung":
+            continue
+
         if doktyp not in BEKANNTE_TYPEN:
             fehler_zeilen.append(
                 f"{pfad}:2: Unbekannter Dokumenttyp 'lernapp: {doktyp}'."
@@ -165,12 +171,41 @@ def pruefe_pfade(pfade: list[Path]) -> tuple[int, list[str], list[str]]:
     return exit_code, ok_zeilen, fehler_zeilen
 
 
+def starte_server(port_override: int | None = None, oeffne_browser: bool = True) -> int:
+    """Startet den lokalen Webserver strikt auf 127.0.0.1 (FA-01, FA-02, AK-02)."""
+    import uvicorn
+
+    from lernapp.web.app import create_app
+
+    cfg = lade_config()
+    port = port_override or cfg.port
+    url = f"http://127.0.0.1:{port}"
+    app = create_app()
+
+    if oeffne_browser:
+        def _browser_oeffnen() -> None:
+            time.sleep(0.8)
+            webbrowser.open(url)
+
+        threading.Thread(target=_browser_oeffnen, daemon=True).start()
+
+    print(f"Lern-App laeuft lokal unter {url} (Beenden mit Strg+C)")
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lernapp",
         description="Lokale Lern-App fuer Markdown-basierte Quizze, Klausuren und Bewertungen.",
     )
     parser.add_argument("--version", action="version", version=f"lernapp {__version__}")
+    parser.add_argument("--port", type=int, default=None, help="Port fuer den lokalen Server.")
+    parser.add_argument(
+        "--kein-browser",
+        action="store_true",
+        help="Browser beim Start nicht automatisch oeffnen.",
+    )
 
     sub = parser.add_subparsers(dest="befehl")
 
@@ -185,9 +220,15 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Eine oder mehrere Markdown-Dateien oder Ordner.",
     )
 
-    sub.add_parser(
+    p_start = sub.add_parser(
         "starten",
-        help="Startet den lokalen Webserver (ab Stufe 1).",
+        help="Startet den lokalen Webserver auf 127.0.0.1 und oeffnet den Browser.",
+    )
+    p_start.add_argument("--port", type=int, default=None, help="Port (Standard: 8765 oder config.toml).")
+    p_start.add_argument(
+        "--kein-browser",
+        action="store_true",
+        help="Browser beim Start nicht automatisch oeffnen.",
     )
     return parser
 
@@ -207,8 +248,10 @@ def main(argv: list[str] | None = None) -> int:
             print("Keine lernapp-Dateien gefunden.")
         return exit_code
 
-    print("Webserver wird in Stufe 1 ergaenzt. Nutze aktuell: lernapp pruefen <Datei|Ordner>")
-    return 0
+    return starte_server(
+        port_override=args.port,
+        oeffne_browser=not args.kein_browser,
+    )
 
 
 if __name__ == "__main__":

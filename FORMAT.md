@@ -1,10 +1,28 @@
-# Lern-App – Dateiformate (Kurzreferenz für Claude)
+# Lern-App – Richtlinie für Quizze, Karteikarten, Rendering & Bewertungen
 
-Dateien sind UTF-8 (Zeilenende `\n`). **Schreibregeln:** Claude schreibt nur in `quizze/` und `bewertungen/`. Die App schreibt nur in `sitzungen/` und `auswertung.md`.
+Diese Datei ist die verbindliche Kurzreferenz für **Autor:innen (Obsidian)**, **Claude** und die **Web-App**.
+Alle Dateien sind UTF-8 (Zeilenende `\n`). **Schreibregeln:** Claude/du schreibst in `quizze/` und `bewertungen/`. Die App schreibt nur in `sitzungen/` und `auswertung.md`.
 
 ---
 
-## 1. Quiz (`quizze/<quiz_id>.md`)
+## 1. Wann welcher Fragetyp? (Schreib- & Rendering-Richtlinie)
+
+| Typ | Einsatz | Im Klausurmodus gerendert als | Nach Abgabe |
+|---|---|---|---|
+| `mc` | Wissen, Abgrenzung, Einzel- oder Mehrfachauswahl | Optionen gemischt (außer `mischen: nein`); bei >1 `- [x]` erscheint Hinweis „Mehrere Antworten richtig“; optional „Geraten“ | Automatisch ausgewertet (exakte Kombination), richtige Lösung + `### Erklärung` |
+| `frei` | Fallprüfung, Prüfschema, Begründung, Subsumtion | Freitextfeld (`punkte` Pflicht), keine Lösung sichtbar | Eigene Antwort + `### Lösung` + `### Bewertung` → Claude bewertet |
+| `karte` | Karteikarten-Fragen („Nenne …“, „Erläutere …“, Definitionen) | Freitextfeld für Kurzantwort **in eigenen Worten** (Standard `1 P.`), Rückseite bleibt verborgen | Eigene Formulierung + `### Lösung` → Claude kann direkt graden |
+
+**Allgemeine Rendering-Regeln der Web-App:**
+- **Strikter Klausurschutz:** `### Lösung`, `### Bewertung`, `### Erklärung` und richtige MC-Haken werden während `status: in_bearbeitung` **nie** angezeigt.
+- **Markdown-Unterstützung:** Fett, Kursiv, Listen, Zitate, Tabellen und Fenced Code Blocks (```` ``` ```` / `~~~`) werden gerendert; HTML/Skripte werden bereinigt.
+- **Obsidian-Wikilinks:** `[[Ziel|Anzeige]]` bzw. `[[Ziel]]` werden sauber als Text dargestellt.
+- **Zeitlimit:** `zeit_min` im Frontmatter aktiviert den sichtbaren Countdown; nach Ablauf bleibt Abgabe möglich (`zeit_ueberschritten_s` wird vermerkt).
+- **Fragenset-Generator:** `tags` auf Quiz- und Fragen-Ebene werden zusammengeführt und ermöglichen das freie Mischen eigener Klausuren nach Thema und Fragetyp auf der Startseite.
+
+---
+
+## 2. Quiz-Format (`quizze/<quiz_id>.md`)
 
 ### Harte Regeln
 - **Frontmatter (Pflicht):** `lernapp: quiz`, `format: 1`, `quiz_id` (`a-z0-9-`, global eindeutig), `titel`. Optional: `tags: [...]`, `zeit_min: <Zahl>`, `quelle`. Keine unbekannten Felder.
@@ -15,7 +33,7 @@ Dateien sind UTF-8 (Zeilenende `\n`). **Schreibregeln:** Claude schreibt nur in 
   - `tags`: kommagetrennt (optional, wird mit Quiz-Tags zusammengeführt)
   - `fundstelle`: z. B. `Art. 6 Abs. 1 S. 1 lit. f DSGVO` (optional, empfohlen bei Recht)
   - `mischen`: `nein` (optional, nur bei `mc`)
-- **Erlaubte `###`-Abschnitte** (unbekannte/falsch geschriebene Namen wie `### Loesung` sind ein Fehler!):
+- **Erlaubte `###`-Abschnitte** (unbekannte Namen wie `### Loesung` sind ein Fehler):
   - `mc`: `### Frage` (Pflicht), `### Optionen` (Pflicht), `### Erklärung` (optional)
   - `frei`: `### Frage` (Pflicht), `### Lösung` (Pflicht), `### Bewertung` (empfohlen), `### Erklärung` (optional)
   - `karte`: `### Frage` (Pflicht), `### Lösung` (Pflicht), `### Erklärung` (optional)
@@ -68,7 +86,7 @@ Nenne die drei Prüfungsschritte des Art. 6 Abs. 1 S. 1 lit. f DSGVO.
 - tags: art9
 
 ### Frage
-Was gilt bei Gesundheitsdaten zusätzlich zu Art. 6 DSGVO?
+Erläutere in eigenen Worten, was bei Gesundheitsdaten zusätzlich zu Art. 6 DSGVO gilt.
 
 ### Lösung
 Art. 9 DSGVO: grundsätzliches Verbot (Abs. 1) mit Ausnahmen (Abs. 2).
@@ -76,7 +94,7 @@ Art. 9 DSGVO: grundsätzliches Verbot (Abs. 1) mit Ausnahmen (Abs. 2).
 
 ---
 
-## 2. Bewertung (`bewertungen/<sitzung_id>.md`)
+## 3. Bewertungs-Format (`bewertungen/<sitzung_id>.md`)
 
 ### Harte Regeln
 - **Dateiname:** identisch zur Sitzungsdatei in `sitzungen/`.
@@ -102,7 +120,7 @@ datum: 2026-12-16
 ---
 
 ## Gesamt
-- punkte: 2 / 4
+- punkte: 3 / 5
 Schritte bekannt, aber Fundstelle fehlt.
 
 ## 2026-12-16_1803_dsgvo-01#001
@@ -117,6 +135,12 @@ Bei Verkaufsräumen zuerst an lit. f denken.
 
 ### Feedback
 Alle drei Schritte korrekt, aber Fundstelle fehlt (-1 P.).
+
+## 2026-12-16_1803_dsgvo-01#003
+- punkte: 1
+
+### Feedback
+Art. 9 DSGVO und das Verbot mit Ausnahmen präzise in eigenen Worten erklärt.
 
 ## Empfehlungen
 1. Prüfschema lit. f an drei Fällen mit Fundstelle üben. `lit-f` `pruefschema`

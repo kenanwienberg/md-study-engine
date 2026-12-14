@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}Auswertung – Lern-App{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;">
+    <h2 style="margin:0;">Auswertung über alle Sitzungen</h2>
+    <div style="display:flex; gap:0.5rem;">
+      <button type="button" class="btn btn-primary btn-sm" data-copy="{{ claude_quiz_prompt }}">
+        Prompt für gezieltes Folge-Quiz kopieren
+      </button>
+    </div>
+  </div>
+  <p class="muted" style="margin:0.4rem 0 1rem;">
+    <code>auswertung.md</code> wird automatisch im Datenordner aktualisiert, sobald sich Dateien ändern.
+  </p>
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-val">{{ auswertung.gesamt_quote|prozent }}</div>
+      <div class="kpi-label">Gesamtpunktequote ({{ auswertung.gesamt_erreicht|zahl }} / {{ auswertung.gesamt_max|zahl }} P.)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val">{{ auswertung.anzahl_bewertet }}</div>
+      <div class="kpi-label">Bewertete Sitzungen</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val">{{ auswertung.anzahl_unbewertet }}</div>
+      <div class="kpi-label">Warten auf Bewertung</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val">{{ auswertung.anzahl_in_bearbeitung }}</div>
+      <div class="kpi-label">In Bearbeitung</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Fehlertypen (30 Tage &amp; gesamt)</h2>
+  {% if auswertung.fehlertypen %}
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th data-sort="text">Kürzel</th>
+        <th data-sort="text">Beschreibung</th>
+        <th data-sort="num">30 Tage</th>
+        <th data-sort="num">Gesamt</th>
+        <th data-sort="num">Anteil</th>
+        <th data-sort="text">Trend</th>
+        <th data-sort="text">Zuletzt</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ft in auswertung.fehlertypen %}
+      <tr>
+        <td><code>{{ ft.kuerzel }}</code></td>
+        <td>
+          {% if ft.im_katalog %}{{ ft.beschreibung }}{% else %}<span class="badge badge-wartet">nicht im Katalog</span>{% endif %}
+        </td>
+        <td data-val="{{ ft.anzahl_30t }}">{{ ft.anzahl_30t }}</td>
+        <td data-val="{{ ft.anzahl_gesamt }}"><strong>{{ ft.anzahl_gesamt }}</strong></td>
+        <td data-val="{{ ft.anteil }}">{{ ft.anteil|prozent }}</td>
+        <td>{{ ft.trend }}</td>
+        <td>{{ ft.letztes_vorkommen }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Noch keine Fehlertypen erfasst.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Schwächste Themen (Tags mit ≥ 3 gewerteten Antworten)</h2>
+  {% if auswertung.themen %}
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th data-sort="text">Tag</th>
+        <th data-sort="num">Antworten</th>
+        <th data-sort="num">Punktequote</th>
+        <th data-sort="num">MC-Fehlerquote</th>
+        <th data-sort="text">Häufigster Fehlertyp</th>
+        <th data-sort="num">Schwäche</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in auswertung.themen %}
+      <tr>
+        <td><code>{{ t.tag }}</code></td>
+        <td data-val="{{ t.antworten }}">{{ t.antworten }}</td>
+        <td data-val="{{ t.punktequote }}">{{ t.punktequote|prozent }}</td>
+        <td data-val="{{ t.mc_fehlerquote if t.mc_fehlerquote is not none else -1 }}">{{ t.mc_fehlerquote|prozent }}</td>
+        <td>{% if t.haeufigster_fehlertyp %}<code>{{ t.haeufigster_fehlertyp }}</code>{% else %}–{% endif %}</td>
+        <td data-val="{{ t.schwaeche }}"><strong>{{ '%.2f'|format(t.schwaeche) }}</strong></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Noch kein Tag hat mindestens 3 gewertete Antworten.</p>
+  {% endif %}
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Offene Empfehlungen (letzte 3 Bewertungen)</h2>
+    {% if auswertung.offene_empfehlungen %}
+    <ol style="padding-left:1.25rem; margin:0.25rem 0 0;">
+      {% for oe in auswertung.offene_empfehlungen %}
+      <li style="margin-bottom:0.55rem;">
+        <span class="muted">({{ oe.datum }})</span> {{ oe.empfehlung.text }}
+        {% if oe.empfehlung.tags %}
+        <div class="tag-list" style="margin-top:0.2rem;">
+          {% for t in oe.empfehlung.tags %}<span class="tag">{{ t }}</span>{% endfor %}
+        </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="muted">Noch keine Empfehlungen vorhanden.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Mehrfach falsche / schwache Fragen</h2>
+    {% if auswertung.mehrfach_falsche_fragen %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th data-sort="text">Frage-ID</th>
+          <th data-sort="num">Falsch / &lt;50 %</th>
+          <th data-sort="text">Zuletzt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in auswertung.mehrfach_falsche_fragen %}
+        <tr>
+          <td><code>{{ f.frage_id }}</code></td>
+          <td data-val="{{ f.anzahl_falsch }}">{{ f.anzahl_falsch }}</td>
+          <td>{{ f.zuletzt }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">Keine Frage war bisher mehrfach falsch oder schwach.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if auswertung.probleme or auswertung.gemeldete_fragen or auswertung.fragenkorrekturen or auswertung.neue_fehlertypen %}
+<div class="card">
+  <h2>Probleme &amp; Zu prüfen</h2>
+  {% if auswertung.probleme %}
+  <h3>Probleme beim Einlesen</h3>
+  <ul>{% for p in auswertung.probleme %}<li><code>{{ p }}</code></li>{% endfor %}</ul>
+  {% endif %}
+  {% if auswertung.gemeldete_fragen %}
+  <h3>Gemeldete Fragen</h3>
+  <ul>
+    {% for sid, gm in auswertung.gemeldete_fragen %}
+    <li><code>{{ gm.frage_id }}</code> ({{ gm.grund or 'Hinweis' }}) in <a href="/sitzung/{{ sid }}">{{ sid }}</a>: {{ gm.kommentar }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if auswertung.fragenkorrekturen %}
+  <h3>Fragenkorrekturen (von Claude)</h3>
+  <ul>
+    {% for sid, fk in auswertung.fragenkorrekturen %}
+    <li><code>{{ fk.frage_id }}</code> (<a href="/sitzung/{{ sid }}">{{ sid }}</a>): {{ fk.hinweis }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if auswertung.neue_fehlertypen %}
+  <h3>Vorgeschlagene neue Fehlertypen</h3>
+  <ul>
+    {% for sid, nf in auswertung.neue_fehlertypen %}
+    <li><code>{{ nf.kuerzel }}</code>: {{ nf.beschreibung }} (<a href="/sitzung/{{ sid }}">{{ sid }}</a>)</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
