@@ -261,7 +261,7 @@ def create_app(
     templates.env.filters["zahl"] = formatiere_zahl
     templates.env.filters["prozent"] = lambda v: "–" if v is None else f"{round(v * 100)} %"
 
-    app = FastAPI(title="Lern-App", version=__version__)
+    app = FastAPI(title="ExamMD", version=__version__)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     app.state.zustand = zustand
 

@@ -1,4 +1,6 @@
-# Roadmap & Projektnotizen
+# ExamMD – Roadmap & Projektnotizen
+
+> **Projektname:** *ExamMD – Local-first Markdown Mock Exams & LLM Study Pipeline* (internes Python-Paket & Frontmatter-Schlüssel bleiben kompatibel bei `lernapp`).
 
 ## Aktueller Stand (Stufe 0 & 1 – MVP)
 - Vollständiger Markdown-Kreislauf: `quizze/*.md` → lokale Web-App (`127.0.0.1`) → `sitzungen/*.md` → LLM-Bewertung `bewertungen/*.md` → `auswertung.md`.

@@ -1,4 +1,6 @@
-# Lern-App
+# ExamMD
+
+**Local-first Markdown Mock Exams & LLM Study Pipeline**
 
 Eine schlanke, lokale Web-App für **Markdown-basierte Quizze, Klausuren und Karteikarten** mit LLM-Bewertungs-Kreislauf (z. B. Claude + Obsidian + Google Drive).
 
