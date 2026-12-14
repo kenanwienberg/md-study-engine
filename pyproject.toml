@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "markdown-mock-exam-server"
+name = "md-study-engine"
 version = "0.1.0"
 description = "Local-first web server for Markdown-based mock exams, quizzes, and flashcards with an LLM grading loop"
 readme = "README.md"
@@ -31,7 +31,7 @@ dependencies = [
 
 [project.scripts]
 mock-exam = "mock_exam_server.__main__:main"
-markdown-mock-exam-server = "mock_exam_server.__main__:main"
+md-study-engine = "mock_exam_server.__main__:main"
 
 [dependency-groups]
 dev = [

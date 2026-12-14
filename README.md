@@ -1,4 +1,4 @@
-# Markdown Mock Exam Server
+# md-study-engine
 
 A local-first web server for **Markdown-based mock exams, quizzes, and flashcards** with an LLM grading loop (built for Obsidian, Claude, ChatGPT, Gemini, or local LLMs).
 
@@ -12,7 +12,7 @@ LLM or you write a mock exam (quizzes/*.md)
         → Server displays feedback & updates analytics.md to generate targeted follow-up exams
 ```
 
-## Why Markdown Mock Exam Server?
+## Why md-study-engine?
 
 - **Markdown as the single source of truth:** Every quiz, session, review, and error-type catalog is regular Obsidian-compatible Markdown with YAML frontmatter (`format: 1`), deterministic serialization, and lossless blockquote round-tripping.
 - **Distraction-free exam mode in your browser (`127.0.0.1`):**
@@ -73,8 +73,8 @@ The server embeds an unpredictable per-session/per-request secret token in state
 Prerequisite: [uv](https://docs.astral.sh/uv/) (Python >= 3.12 is managed automatically).
 
 ```bash
-git clone https://github.com/kenanwienberg/markdown-mock-exam-server.git
-cd markdown-mock-exam-server
+git clone https://github.com/kenanwienberg/md-study-engine.git
+cd md-study-engine
 uv run mock-exam
 ```
 

@@ -31,12 +31,13 @@ def default_config_path() -> Path:
     env_path = os.environ.get("MOCK_EXAM_CONFIG") or os.environ.get("LERNAPP_CONFIG")
     if env_path:
         return Path(env_path).expanduser()
-    primary = Path(user_config_dir("markdown-mock-exam-server")) / "config.toml"
+    primary = Path(user_config_dir("md-study-engine")) / "config.toml"
     if primary.is_file():
         return primary
-    legacy = Path(user_config_dir("lernapp")) / "config.toml"
-    if legacy.is_file():
-        return legacy
+    for legacy_app in ("markdown-mock-exam-server", "lernapp"):
+        legacy = Path(user_config_dir(legacy_app)) / "config.toml"
+        if legacy.is_file():
+            return legacy
     return primary
 
 
@@ -45,7 +46,7 @@ def default_cache_dir() -> Path:
     env_path = os.environ.get("MOCK_EXAM_CACHE_DIR") or os.environ.get("LERNAPP_CACHE_DIR")
     if env_path:
         return Path(env_path).expanduser()
-    return Path(user_cache_dir("markdown-mock-exam-server"))
+    return Path(user_cache_dir("md-study-engine"))
 
 
 def load_config(path: Path | None = None) -> Config:
