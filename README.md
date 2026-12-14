@@ -41,9 +41,10 @@ Oder per Doppelklick starten:
 
 Beim ersten Start fragt die App im Browser nach dem gewünschten Datenordner (z. B. im gespiegelten Google Drive oder Obsidian-Vault) und legt dort automatisch `quizze/`, `sitzungen/`, `bewertungen/`, `fehlertypen.md` und `FORMAT.md` an.
 
-## Dateiformate & Richtlinie
+## Dateiformate, Richtlinie & Roadmap
 
-Die vollständige Schreib- und Rendering-Richtlinie für Quizze, Karteikarten und Bewertungen steht kompakt in [`FORMAT.md`](FORMAT.md).
+- Schreib- und Rendering-Richtlinie für Quizze, Karteikarten und Bewertungen: [`FORMAT.md`](FORMAT.md)
+- Ausbaustufen & langfristige Vision (u. a. natives Obsidian-Plugin): [`ROADMAP.md`](ROADMAP.md)
 
 ## Entwicklung & Tests
 
