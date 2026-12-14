@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lernapp"
+version = "0.1.0"
+description = "Lokale Lern-App fuer Markdown-basierte Quizze, Klausuren und Claude-Bewertungen"
+requires-python = ">=3.12"
+dependencies = [
+    "PyYAML>=6.0.2",
+]
+
+[project.scripts]
+lernapp = "lernapp.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lernapp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
