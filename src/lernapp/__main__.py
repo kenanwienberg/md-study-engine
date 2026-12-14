@@ -171,16 +171,20 @@ def pruefe_pfade(pfade: list[Path]) -> tuple[int, list[str], list[str]]:
     return exit_code, ok_zeilen, fehler_zeilen
 
 
-def starte_server(port_override: int | None = None, oeffne_browser: bool = True) -> int:
+def starte_server(
+    port_override: int | None = None,
+    oeffne_browser: bool = True,
+    config_pfad: Path | None = None,
+) -> int:
     """Startet den lokalen Webserver strikt auf 127.0.0.1 (FA-01, FA-02, AK-02)."""
     import uvicorn
 
     from lernapp.web.app import create_app
 
-    cfg = lade_config()
+    cfg = lade_config(config_pfad)
     port = port_override or cfg.port
     url = f"http://127.0.0.1:{port}"
-    app = create_app()
+    app = create_app(config_pfad=config_pfad)
 
     if oeffne_browser:
         def _browser_oeffnen() -> None:
@@ -189,7 +193,7 @@ def starte_server(port_override: int | None = None, oeffne_browser: bool = True)
 
         threading.Thread(target=_browser_oeffnen, daemon=True).start()
 
-    print(f"Lern-App laeuft lokal unter {url} (Beenden mit Strg+C)")
+    print(f"Lern-App laeuft lokal unter {url} (Beenden mit Strg+C)", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
     return 0
 
@@ -201,6 +205,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"lernapp {__version__}")
     parser.add_argument("--port", type=int, default=None, help="Port fuer den lokalen Server.")
+    parser.add_argument("--config", type=Path, default=None, help="Pfad zu einer alternativen config.toml.")
     parser.add_argument(
         "--kein-browser",
         action="store_true",
@@ -225,6 +230,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Startet den lokalen Webserver auf 127.0.0.1 und oeffnet den Browser.",
     )
     p_start.add_argument("--port", type=int, default=None, help="Port (Standard: 8765 oder config.toml).")
+    p_start.add_argument("--config", type=Path, default=None, help="Pfad zu einer alternativen config.toml.")
     p_start.add_argument(
         "--kein-browser",
         action="store_true",
@@ -251,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     return starte_server(
         port_override=args.port,
         oeffne_browser=not args.kein_browser,
+        config_pfad=args.config,
     )
 
 

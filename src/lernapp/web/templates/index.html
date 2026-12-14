@@ -43,7 +43,7 @@
     <div class="card">
       <h2>
         <span>Verfügbare Quizze</span>
-        <span class="muted" style="font-weight:400;">{{ quiz_zeilen|length }} Quizze · {{ gesamt_fragen_pool }} Fragen</span>
+        <span class="muted" style="font-weight:400;">{{ quiz_zeilen|length }} {{ 'Quiz' if quiz_zeilen|length == 1 else 'Quizze' }} · {{ gesamt_fragen_pool }} Fragen</span>
       </h2>
 
       {% if not quiz_zeilen %}

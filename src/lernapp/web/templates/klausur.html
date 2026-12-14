@@ -127,6 +127,14 @@
       </details>
     </section>
     {% endfor %}
+
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+      <span class="muted">Alle Antworten werden automatisch gesichert.</span>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <button type="button" class="btn" data-action="drive-speichern">In Drive sichern</button>
+        <button type="button" class="btn btn-ok" data-action="abgeben">Klausur abgeben</button>
+      </div>
+    </div>
   </form>
 </div>
 {% endblock %}

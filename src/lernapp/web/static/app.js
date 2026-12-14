@@ -229,8 +229,14 @@
     }
   }, 60000);
 
-  // Manueller Speichern-Button
+  // Manueller Speichern-Button (oben & unten)
   btnSpeichern?.addEventListener("click", () => sendeSpeichern("drive"));
+  document.querySelectorAll('[data-action="drive-speichern"]').forEach((el) => {
+    el.addEventListener("click", () => sendeSpeichern("drive"));
+  });
+  document.querySelectorAll('[data-action="abgeben"]').forEach((el) => {
+    el.addEventListener("click", () => btnAbgeben?.click());
+  });
 
   // Countdown / Zeitmessung (1s Takt)
   function aktualisiereTimerAnzeige() {
