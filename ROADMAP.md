@@ -1,20 +1,18 @@
-# ExamMD – Roadmap & Projektnotizen
+# Roadmap & Project Notes
 
-> **Projektname:** *ExamMD – Local-first Markdown Mock Exams & LLM Study Pipeline* (internes Python-Paket & Frontmatter-Schlüssel bleiben kompatibel bei `lernapp`).
+## Current Status (Phase 0 & 1 – MVP)
+- Complete Markdown learning loop: `quizzes/*.md` -> local web server (`127.0.0.1`) -> `sessions/*.md` -> LLM grading `reviews/*.md` -> `analytics.md`.
+- Exam mode supporting Multiple Choice (single & multi-select), Free-text, and **Flashcards in your own words**, custom mock exam builder, subject/subfolder filtering, 2-stage autosave with SHA-256 conflict protection, CLI validator `mock-exam check`, and full format spec in [`FORMAT.md`](FORMAT.md).
 
-## Aktueller Stand (Stufe 0 & 1 – MVP)
-- Vollständiger Markdown-Kreislauf: `quizze/*.md` → lokale Web-App (`127.0.0.1`) → `sitzungen/*.md` → LLM-Bewertung `bewertungen/*.md` → `auswertung.md`.
-- Klausurmodus mit Multiple Choice (Einzel-/Mehrfachauswahl), Freitext und **Karteikarten in eigenen Worten**, Fragenset-Generator, Fach-/Unterordner-Filter, 2-Stufen-Autosave + SHA-256-Konfliktschutz, CLI-Validator `lernapp pruefen` und Richtlinie [`FORMAT.md`](FORMAT.md).
+## Upcoming Milestones (Phase 2 & 3)
+- **Practice Mode:** Question-by-question flow with instant MC feedback and flashcard self-rating (`1 = Again` through `4 = Easy`).
+- **Spaced Repetition Scheduling (FSRS):** Computed deterministically from session history without any external database.
+- **Quality of Life:** File-system watcher (auto-reload on external edits), progress charts, Anki text export, and optional background autostart (`launchd` / Task Scheduler).
 
-## Nächste Schritte (Stufe 2 & 3)
-- **Übungsmodus:** Frage für Frage mit direkter MC-Auflösung und Karteikarten-Selbsteinschätzung (1 = Nochmal bis 4 = Leicht).
-- **Wiederholungsplanung (FSRS):** deterministisch aus den Sitzungsdateien berechnet (`quiz_id: faellig`).
-- **Komfort:** Dateiüberwachung (automatisches Neueinlesen), Verlaufsgrafiken, Anki-Text-Export, optional Hintergrund-Autostart (`launchd` / Aufgabenplanung) gegen den manuellen Server-Start.
-
-## Langfristiges Ziel: Natives Obsidian-Plugin
-- **Problem der Server-Architektur:** Das Setup bzw. Starten des lokalen Servers ist die größte Hürde im Alltag – insbesondere, wenn man die App an andere Studierende weitergeben möchte.
-- **Strategischer Vorteil unseres Formats:** Weil reine Markdown-Dateien nach [`FORMAT.md`](FORMAT.md) die einzige Wahrheit sind (kein SQLite-/Backend-Lock-in), bleibt das gesamte Ökosystem (Quizze, Sitzungen, Bewertungen, Fehlertypen, LLM-Workflow) **100 % unverändert**, wenn die Oberfläche später durch ein **Obsidian-Plugin** ersetzt oder ergänzt wird.
-- **Zielbild:**
-  - Kein Python, kein Terminal, kein lokaler Server nötig – direkt in Obsidian installieren und loslegen.
-  - Quizze bleiben normal in Obsidian les- und editierbar; per Klick wechselt man in die ablenkungsfreie Klausur-/Abfrageansicht (ohne Lösungsspoiler).
-  - Perspektivisch veröffentlichbar (z. B. für Kommiliton:innen oder als Obsidian Community Plugin), um weitere Nutzer:innen zu gewinnen.
+## Long-Term Vision: Native Obsidian Plugin
+- **Why move beyond a local server long-term:** Installing Python and launching a local server is the main onboarding hurdle for non-technical students.
+- **Strategic advantage of our format:** Because plain Markdown files defined in [`FORMAT.md`](FORMAT.md) are the single source of truth (no SQLite or backend lock-in), the entire ecosystem (quizzes, sessions, reviews, error types, and LLM workflows) remains **100% compatible** when paired with or replaced by a native **Obsidian plugin**.
+- **Target experience:**
+  - Zero Python, zero terminal, zero local server setup — install directly inside Obsidian.
+  - Quizzes stay readable and editable as normal notes, with a one-click switch into distraction-free exam mode (with solution spoilers hidden).
+  - Publishable as an Obsidian Community Plugin so students and self-learners can adopt the workflow immediately.

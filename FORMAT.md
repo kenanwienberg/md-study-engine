@@ -1,147 +1,158 @@
-# Lern-App – Richtlinie für Quizze, Karteikarten, Rendering & Bewertungen
+# Markdown Mock Exam Server – File Format Specification
 
-Diese Datei ist die verbindliche Kurzreferenz für **Autor:innen (Obsidian)**, **Claude** und die **Web-App**.
-Alle Dateien sind UTF-8 (Zeilenende `\n`). **Schreibregeln:** Claude/du schreibst in `quizze/` und `bewertungen/`. Die App schreibt nur in `sitzungen/` und `auswertung.md`.
+This document is the authoritative reference for **authors (Obsidian)**, **LLMs**, and the **web server**.
+All files use UTF-8 encoding with `\n` (LF) line endings.
+
+**Write ownership:** You / your LLM write into `quizzes/` and `reviews/` (plus optional edits to `error-types.md`). The server only writes into `sessions/` and `analytics.md`.
 
 ---
 
-## 1. Wann welcher Fragetyp? (Schreib- & Rendering-Richtlinie)
+## 1. Question Types & Rendering Rules
 
-| Typ | Einsatz | Im Klausurmodus gerendert als | Nach Abgabe |
+| Type | Best For | Exam Mode Rendering | After Submission |
 |---|---|---|---|
-| `mc` | Wissen, Abgrenzung, Einzel- oder Mehrfachauswahl | Optionen gemischt (außer `mischen: nein`); bei >1 `- [x]` erscheint Hinweis „Mehrere Antworten richtig“; optional „Geraten“ | Automatisch ausgewertet (exakte Kombination), richtige Lösung + `### Erklärung` |
-| `frei` | Fallprüfung, Prüfschema, Begründung, Subsumtion | Freitextfeld (`punkte` Pflicht), keine Lösung sichtbar | Eigene Antwort + `### Lösung` + `### Bewertung` → Claude bewertet |
-| `karte` | Karteikarten-Fragen („Nenne …“, „Erläutere …“, Definitionen) | Freitextfeld für Kurzantwort **in eigenen Worten** (Standard `1 P.`), Rückseite bleibt verborgen | Eigene Formulierung + `### Lösung` → Claude kann direkt graden |
+| `mc` | Facts, comparisons, single or multiple choice | Options shuffled per session (unless `shuffle: no`); multi-select displays "Multiple answers correct"; optional "Guessed / unsure" checkbox | Auto-graded (exact combination required), reveals correct options + `### Explanation` |
+| `free` | Case analysis, derivations, structured explanations | Free-text box (`points` required), solution hidden | Your answer + `### Reference Solution` + `### Grading Rubric` -> LLM grades |
+| `card` | Flashcard prompts ("Define …", "Explain …") | Short-answer box **in your own words** (default `1 pt`), back stays hidden | Your wording + `### Reference Solution` -> LLM can grade directly |
 
-**Allgemeine Rendering-Regeln der Web-App:**
-- **Strikter Klausurschutz:** `### Lösung`, `### Bewertung`, `### Erklärung` und richtige MC-Haken werden während `status: in_bearbeitung` **nie** angezeigt.
-- **Markdown-Unterstützung:** Fett, Kursiv, Listen, Zitate, Tabellen und Fenced Code Blocks (```` ``` ```` / `~~~`) werden gerendert; HTML/Skripte werden bereinigt.
-- **Obsidian-Wikilinks:** `[[Ziel|Anzeige]]` bzw. `[[Ziel]]` werden sauber als Text dargestellt.
-- **Zeitlimit:** `zeit_min` im Frontmatter aktiviert den sichtbaren Countdown; nach Ablauf bleibt Abgabe möglich (`zeit_ueberschritten_s` wird vermerkt).
-- **Fragenset-Generator:** `tags` auf Quiz- und Fragen-Ebene werden zusammengeführt und ermöglichen das freie Mischen eigener Klausuren nach Thema und Fragetyp auf der Startseite.
+**Server rendering guarantees:**
+- **Strict exam protection:** `### Solution`, `### Rubric`, `### Explanation`, and MC answer keys are **never** sent to the browser while `status: in_progress`.
+- **Markdown support:** Bold, italics, lists, blockquotes, tables, and fenced code blocks (```` ``` ```` / `~~~`) are rendered safely; raw HTML/scripts are sanitized.
+- **Obsidian wikilinks:** `[[Target|Display]]` and `[[Target]]` render cleanly as display text.
+- **Time limits:** `time_min` in frontmatter enables a visible countdown; submitting remains possible after expiration (`overtime_s` is recorded).
+- **Custom exam builder:** Quiz-level and question-level `tags` are merged so you can mix custom mock exams across folders, topics, and question types.
 
 ---
 
-## 2. Quiz-Format (`quizze/<quiz_id>.md`)
+## 2. Quiz Format (`quizzes/<quiz_id>.md`)
 
-### Harte Regeln
-- **Frontmatter (Pflicht):** `lernapp: quiz`, `format: 1`, `quiz_id` (`a-z0-9-`, global eindeutig), `titel`. Optional: `tags: [...]`, `zeit_min: <Zahl>`, `quelle`. Keine unbekannten Felder.
-- **Fragen:** `## <frage_id>` (optional ` – Kurztitel`). `frage_id` (`a-z0-9-`) muss **über alle Quizze eindeutig** sein (Empfehlung: `<quiz_id>-001`).
-- **Eigenschaften direkt unter `##` (`- schluessel: wert`):**
-  - `typ`: `mc` | `frei` | `karte` (**Pflicht**)
-  - `punkte`: positive Zahl (**Pflicht bei `frei`**, Standard `1`)
-  - `tags`: kommagetrennt (optional, wird mit Quiz-Tags zusammengeführt)
-  - `fundstelle`: z. B. `Art. 6 Abs. 1 S. 1 lit. f DSGVO` (optional, empfohlen bei Recht)
-  - `mischen`: `nein` (optional, nur bei `mc`)
-- **Erlaubte `###`-Abschnitte** (unbekannte Namen wie `### Loesung` sind ein Fehler):
-  - `mc`: `### Frage` (Pflicht), `### Optionen` (Pflicht), `### Erklärung` (optional)
-  - `frei`: `### Frage` (Pflicht), `### Lösung` (Pflicht), `### Bewertung` (empfohlen), `### Erklärung` (optional)
-  - `karte`: `### Frage` (Pflicht), `### Lösung` (Pflicht), `### Erklärung` (optional)
-- **`### Optionen`:** 2–9 Zeilen `- [ ] ...` / `- [x] ...`, mindestens eine richtig (>1 = Mehrfachauswahl).
-- **Keine `##`/`###`-Überschriften** in Inhalten außerhalb von Fenced Code Blocks (```` ``` ````).
+### Rules
+- **Frontmatter (required):** `exam: quiz`, `format: 1`, `quiz_id` (`a-z0-9-`, globally unique), `title`. Optional: `tags: [...]`, `time_min: <int>`, `source`. Unknown frontmatter keys are rejected.
+- **Questions:** `## <question_id>` (optional ` – Short Title`). `question_id` (`a-z0-9-`) must be **unique across all quiz files** (recommended: `<quiz_id>-001`).
+- **Properties directly under `##` (`- key: value`):**
+  - `type`: `mc` | `free` | `card` (**required**)
+  - `points`: positive number (**required for `free`**, default `1`)
+  - `tags`: comma-separated (optional, merged with quiz-level tags)
+  - `reference`: e.g. `RFC 9110 §9.3` or `Lecture 4, Slide 12` (optional)
+  - `shuffle`: `no` (optional, only valid for `mc`)
+- **Allowed `###` subsections** (unknown names such as `### Soluton` raise a validation error):
+  - `mc`: `### Question` (required), `### Options` (required), `### Explanation` (optional)
+  - `free`: `### Question` (required), `### Solution` (required), `### Rubric` (recommended), `### Explanation` (optional)
+  - `card`: `### Question` (required), `### Solution` (required), `### Explanation` (optional)
+- **`### Options`:** 2–9 lines `- [ ] ...` / `- [x] ...`, at least one correct (`>1` = multi-select).
+- **No `##`/`###` headings** inside question or solution prose outside fenced code blocks (```` ``` ```` / `~~~`).
 
-### Minimalbeispiel
+### Minimal Example
 ```markdown
 ---
-lernapp: quiz
+exam: quiz
 format: 1
-quiz_id: dsgvo-01
-titel: DSGVO Grundlagen
-tags: [it-recht, dsgvo]
-zeit_min: 15
+quiz_id: web-sec-01
+title: Web Security Basics
+tags: [security, http]
+time_min: 15
 ---
 
-## dsgvo-01-001 – Videoüberwachung
-- typ: mc
-- tags: art6, lit-f
-- fundstelle: Art. 6 Abs. 1 S. 1 lit. f DSGVO
+## web-sec-01-001 – Cookie Flags
+- type: mc
+- tags: cookies, xss
+- reference: OWASP Session Management
 
-### Frage
-Welche Erlaubnisgrundlage greift vorrangig im Ladengeschäft?
+### Question
+Which `Set-Cookie` attribute prevents JavaScript (`document.cookie`) from reading the cookie?
 
-### Optionen
-- [ ] Art. 6 Abs. 1 S. 1 lit. a DSGVO
-- [x] Art. 6 Abs. 1 S. 1 lit. f DSGVO
+### Options
+- [ ] Secure
+- [x] HttpOnly
+- [ ] SameSite=Strict
 
-### Erklärung
-Einwilligung aller Kunden ist praktisch nicht einholbar.
+### Explanation
+`HttpOnly` blocks client-side script access to the cookie.
 
-## dsgvo-01-002 – Prüfung lit. f
-- typ: frei
-- punkte: 3
-- tags: lit-f, pruefschema
-- fundstelle: Art. 6 Abs. 1 S. 1 lit. f DSGVO
+## web-sec-01-002 – CSRF Defense
+- type: free
+- points: 3
+- tags: csrf, auth
+- reference: OWASP CSRF Cheat Sheet
 
-### Frage
-Nenne die drei Prüfungsschritte des Art. 6 Abs. 1 S. 1 lit. f DSGVO.
+### Question
+Name two effective server-side defenses against Cross-Site Request Forgery (CSRF) and explain why each works.
 
-### Lösung
-1. Berechtigtes Interesse, 2. Erforderlichkeit, 3. Interessenabwägung.
+### Solution
+1. Synchronizer anti-CSRF tokens validated per session/request.
+2. `SameSite=Lax` or `Strict` cookies combined with `Origin`/`Referer` header checks.
 
-### Bewertung
-- Je 1 P. pro Schritt; ohne Fundstelle max. 2 P.
+### Rubric
+- 1 pt per defense accurately named (max 2 pts)
+- 1 pt for explaining why a cross-site attacker cannot bypass them
 
-## dsgvo-01-003
-- typ: karte
-- tags: art9
+## web-sec-01-003
+- type: card
+- tags: tls
 
-### Frage
-Erläutere in eigenen Worten, was bei Gesundheitsdaten zusätzlich zu Art. 6 DSGVO gilt.
+### Question
+Explain in your own words what Perfect Forward Secrecy (PFS) guarantees.
 
-### Lösung
-Art. 9 DSGVO: grundsätzliches Verbot (Abs. 1) mit Ausnahmen (Abs. 2).
+### Solution
+Compromising the server's long-term private key does not allow an attacker to decrypt past recorded TLS sessions, because each session uses ephemeral key exchange (ECDHE).
 ```
 
 ---
 
-## 3. Bewertungs-Format (`bewertungen/<sitzung_id>.md`)
+## 3. Review Format (`reviews/<session_id>.md`)
 
-### Harte Regeln
-- **Dateiname:** identisch zur Sitzungsdatei in `sitzungen/`.
-- **Frontmatter (Pflicht):** `lernapp: bewertung`, `format: 1`, `sitzung_id`, `datum` (`YYYY-MM-DD`). Optional: `bewertet_von: Claude`.
-- **Abschnitte:**
-  - `## Gesamt` (optional): optional `- punkte: x / y` + kurzes Gesamturteil.
-  - `## <Antwort-ID>` (exakte ID aus der Sitzung, z. B. `2026-12-16_1803_dsgvo-01#002`):
-    - `- punkte: <Zahl>` (**Pflicht** bei `frei` und beantworteten `karte`, 0 bis `max_punkte`; bei `mc` optional und wird ignoriert).
-    - `- fehlertypen: a, b` (optional; **nur** Kürzel aus `fehlertypen.md`).
-    - `### Feedback`: kurzes, konkretes Feedback in Markdown.
-  - `## Empfehlungen` (Pflicht bei Fehlern): nummerierte Liste konkreter nächster Schritte; optional Tags in Backticks am Zeilenende (`` `lit-f` `art6` ``).
-  - `## Fragenkorrekturen` (optional): `- <frage_id>: <Hinweis>`.
-  - `## Neue Fehlertypen` (optional): `- <kuerzel>: <Beschreibung>` (Vorschläge; `fehlertypen.md` nicht ungefragt ändern).
+### Rules
+- **Filename:** identical to the session file in `sessions/`.
+- **Frontmatter (required):** `exam: review`, `format: 1`, `session_id`, `date` (`YYYY-MM-DD`). Optional: `reviewed_by: Claude`.
+- **Sections:**
+  - `## Overall` (optional): optional `- points: x / y` + brief overall assessment.
+  - `## <answer_id>` (exact ID from the session file, e.g. `2026-12-16_1803_web-sec-01#002`):
+    - `- points: <number>` (**required** for `free` and answered `card`, between `0` and `max_points`; optional and ignored for `mc`).
+    - `- error_types: slug-a, slug-b` (optional; **only** slugs from `error-types.md`).
+    - `### Feedback`: concise, actionable feedback in Markdown.
+  - `## Recommendations` (recommended when errors occur): numbered list of concrete next study steps; optional trailing tags in backticks (`` `csrf` `auth` ``).
+  - `## Question Corrections` (optional): `- <question_id>: <note>`.
+  - `## Suggested Error Types` (optional): `- <slug>: <description>` (suggestions only; do not modify `error-types.md` without asking).
 
-### Minimalbeispiel
+### Minimal Example
 ```markdown
 ---
-lernapp: bewertung
+exam: review
 format: 1
-sitzung_id: 2026-12-16_1803_dsgvo-01
-bewertet_von: Claude
-datum: 2026-12-16
+session_id: 2026-12-16_1803_web-sec-01
+reviewed_by: Claude
+date: 2026-12-16
 ---
 
-## Gesamt
-- punkte: 3 / 5
-Schritte bekannt, aber Fundstelle fehlt.
+## Overall
+- points: 3 / 5
+Core concepts are clear, but justifications lack mechanism details.
 
-## 2026-12-16_1803_dsgvo-01#001
-- fehlertypen: falsche-norm
-
-### Feedback
-Bei Verkaufsräumen zuerst an lit. f denken.
-
-## 2026-12-16_1803_dsgvo-01#002
-- punkte: 2
-- fehlertypen: fundstelle-fehlt
+## 2026-12-16_1803_web-sec-01#001
+- error_types: wrong-reference
 
 ### Feedback
-Alle drei Schritte korrekt, aber Fundstelle fehlt (-1 P.).
+`Secure` only enforces HTTPS transport; `HttpOnly` blocks `document.cookie` access.
 
-## 2026-12-16_1803_dsgvo-01#003
-- punkte: 1
+## 2026-12-16_1803_web-sec-01#002
+- points: 2
+- error_types: missing-justification
 
 ### Feedback
-Art. 9 DSGVO und das Verbot mit Ausnahmen präzise in eigenen Worten erklärt.
+Both defenses named correctly, but missing explanation of why cross-origin attackers cannot read the token (-1 pt).
 
-## Empfehlungen
-1. Prüfschema lit. f an drei Fällen mit Fundstelle üben. `lit-f` `pruefschema`
+## 2026-12-16_1803_web-sec-01#003
+- points: 1
+
+### Feedback
+Clear explanation of ephemeral ECDHE keys protecting past traffic.
+
+## Recommendations
+1. Practice explaining *why* each CSRF defense blocks cross-origin requests. `csrf` `auth`
 ```
+
+---
+
+## 4. Backward Compatibility
+
+For existing vaults created with earlier versions, the server also transparently reads legacy German frontmatter keys (`lernapp: quiz|sitzung|bewertung|fehlertypen`), section names (`### Frage`, `### Lösung`, `### Bewertung`, `### Erklärung`), and folder layouts (`quizze/`, `sitzungen/`, `bewertungen/`, `fehlertypen.md`).

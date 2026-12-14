@@ -2,4 +2,4 @@
 set -eu
 cd "$(dirname "$0")"
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-exec uv run lernapp
+exec uv run mock-exam

@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block title %}Home – Markdown Mock Exam Server{% endblock %}
+
+{% block content %}
+{% if notice %}
+<div class="alert alert-info">{{ notice }}</div>
+{% endif %}
+
+{% if issues %}
+<div class="alert alert-err">
+  <strong>Warnings / Invalid Files ({{ issues|length }}):</strong>
+  <ul style="margin: 0.4rem 0 0 1.2rem;">
+    {% for issue in issues %}
+    <li><code>{{ issue }}</code></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="grid-2">
+  <div>
+    {% if open_sessions %}
+    <div class="card">
+      <h2>Resume Open Exams</h2>
+      {% for s in open_sessions %}
+      <div class="quiz-row">
+        <div>
+          <strong>{{ s.quiz_title }}</strong>
+          <div class="quiz-meta">
+            <span class="badge badge-in_progress">In Progress</span>
+            <span>{{ s.answers|length }} {{ 'question' if s.answers|length == 1 else 'questions' }}</span>
+            <span>Started: {{ s.started_at[:16].replace("T", " ") }}</span>
+          </div>
+        </div>
+        <div class="quiz-actions">
+          <a href="/session/{{ s.session_id }}" class="btn btn-primary btn-sm">Resume</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>
+        <span>Available Quizzes</span>
+        <span class="muted" style="font-weight:400;">{{ quiz_rows|length }} {{ 'quiz' if quiz_rows|length == 1 else 'quizzes' }} · {{ total_question_pool }} questions</span>
+      </h2>
+
+      {% if all_folders %}
+      <div class="chip-group" style="margin-bottom:0.85rem;">
+        <a href="/" class="btn btn-sm {{ 'btn-primary' if not active_folder else '' }}">All Subjects</a>
+        {% for f in all_folders %}
+        <a href="/?folder={{ f|urlencode }}" class="btn btn-sm {{ 'btn-primary' if active_folder == f else '' }}">{{ f }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if not quiz_rows %}
+      <p class="muted">
+        No valid quizzes found in <code>{{ config.data_dir }}/quizzes/</code> yet.
+        Have your LLM create a quiz following <code>FORMAT.md</code> and click
+        <strong>Reload Folder</strong> above.
+      </p>
+      {% else %}
+      {% for row in quiz_rows %}
+      <div class="quiz-row">
+        <div>
+          <strong>{{ row.quiz.title }}</strong>
+          <div class="quiz-meta">
+            {% if row.folder %}
+            <span class="badge">{{ row.folder }}</span>
+            {% endif %}
+            <span class="badge badge-{{ row.status_code }}">{{ row.status_label }}</span>
+            {% if row.score_pct is not none %}
+            <span><strong>{{ row.score_pct }}%</strong> ({{ row.points_text }})</span>
+            {% endif %}
+            <span>{{ row.quiz.questions|length }} {{ 'question' if row.quiz.questions|length == 1 else 'questions' }}</span>
+            {% if row.quiz.time_min %}
+            <span>{{ row.quiz.time_min }} min</span>
+            {% endif %}
+          </div>
+          {% if row.quiz.tags %}
+          <div class="tag-list" style="margin-top:0.35rem;">
+            {% for t in row.quiz.tags %}
+            <span class="tag">{{ t }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="quiz-actions">
+          {% if row.status_code == 'in_progress' and row.latest_session_id %}
+          <a href="/session/{{ row.latest_session_id }}" class="btn btn-primary btn-sm">Resume</a>
+          {% elif row.latest_session_id %}
+          <a href="/session/{{ row.latest_session_id }}" class="btn btn-sm">Results</a>
+          {% endif %}
+          <form method="post" action="/quiz/{{ row.quiz.quiz_id }}/start" style="margin:0;">
+            <button type="submit" class="btn {{ 'btn-primary' if row.status_code != 'in_progress' else '' }} btn-sm">
+              Start Exam
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+      {% endif %}
+    </div>
+
+    {% if total_question_pool > 0 %}
+    <div class="card">
+      <h2>Build a Custom Mock Exam</h2>
+      <p class="muted" style="margin-top:-0.35rem;">
+        Assemble a mixed mock exam from your entire question pool by subject, topic tag, question type, and time limit.
+      </p>
+      <form method="post" action="/custom/start">
+        <div class="form-row">
+          <label>Question Types</label>
+          <div class="chip-group">
+            <label class="chip"><input type="checkbox" name="types" value="mc" checked> Multiple Choice</label>
+            <label class="chip"><input type="checkbox" name="types" value="free" checked> Free-text</label>
+            <label class="chip"><input type="checkbox" name="types" value="card" checked> Flashcard (in own words)</label>
+          </div>
+        </div>
+
+        {% if all_folders %}
+        <div class="form-row">
+          <label>Subjects / Folders (empty = all)</label>
+          <div class="chip-group">
+            {% for f in all_folders %}
+            <label class="chip"><input type="checkbox" name="folders" value="{{ f }}" {{ 'checked' if active_folder == f else '' }}> {{ f }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if all_tags %}
+        <div class="form-row">
+          <label>Topics / Tags (empty = all)</label>
+          <div class="chip-group">
+            {% for tag in all_tags %}
+            <label class="chip"><input type="checkbox" name="tags" value="{{ tag }}"> {{ tag }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="grid-2" style="grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+          <div class="form-row">
+            <label for="count">Number of Questions</label>
+            <input type="number" id="count" name="count" min="1" max="{{ total_question_pool }}" value="{{ [10, total_question_pool]|min }}">
+          </div>
+          <div class="form-row">
+            <label for="time_min">Time Limit in Minutes (optional)</label>
+            <input type="number" id="time_min" name="time_min" min="1" max="240" placeholder="no limit">
+          </div>
+        </div>
+
+        {% if weak_count > 0 %}
+        <div class="form-row">
+          <label class="chip">
+            <input type="checkbox" name="weak_only" value="1">
+            Only previously missed / weak questions ({{ weak_count }} available)
+          </label>
+        </div>
+        {% endif %}
+
+        <button type="submit" class="btn btn-primary">Start Custom Exam</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Recommendations (Latest Review)</h2>
+      {% if latest_review and latest_review.recommendations %}
+      <ol style="padding-left: 1.25rem; margin: 0.25rem 0;">
+        {% for rec in latest_review.recommendations %}
+        <li style="margin-bottom: 0.55rem;">
+          {{ rec.text|md_inline }}
+          {% if rec.tags %}
+          <div class="tag-list" style="margin-top:0.2rem;">
+            {% for t in rec.tags %}<span class="tag">{{ t }}</span>{% endfor %}
+          </div>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      <p class="muted" style="margin-bottom:0;">
+        From <a href="/session/{{ latest_review.session_id }}">{{ latest_review.session_id }}</a> ({{ latest_review.date }})
+      </p>
+      {% else %}
+      <p class="muted" style="margin:0;">No LLM recommendations recorded yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Awaiting Review ({{ awaiting|length }})</h2>
+      {% if awaiting %}
+      <p class="muted" style="margin-top:-0.35rem;">
+        Copy the filename or grading prompt for your LLM, then click <strong>Reload Folder</strong> above.
+      </p>
+      {% for item in awaiting %}
+      <div class="copy-row">
+        <div>
+          <a href="/session/{{ item.session.session_id }}"><strong>{{ item.session.quiz_title }}</strong></a><br>
+          <code>{{ item.filename }}</code>
+        </div>
+        <div style="display:flex; gap:0.35rem;">
+          <button type="button" class="btn btn-sm" data-copy="{{ item.filename }}">Filename</button>
+          <button type="button" class="btn btn-sm btn-primary" data-copy="{{ item.prompt }}">Prompt</button>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <p class="muted" style="margin:0;">No submitted sessions are waiting for review.</p>
+      {% endif %}
+    </div>
+
+    {% if recent_sessions %}
+    <div class="card">
+      <h2>Recent Sessions</h2>
+      {% for s in recent_sessions %}
+      <div class="quiz-row" style="padding: 0.55rem 0;">
+        <div>
+          <a href="/session/{{ s.session_id }}"><strong>{{ s.quiz_title }}</strong></a>
+          <div class="quiz-meta">
+            <span>{{ s.started_at[:10] }}</span>
+            {% if s.status == 'in_progress' %}
+            <span class="badge badge-in_progress">In Progress</span>
+            {% elif s.session_id in reviews %}
+            <span class="badge badge-reviewed">Reviewed</span>
+            {% else %}
+            <span class="badge badge-awaiting">Submitted</span>
+            {% endif %}
+          </div>
+        </div>
+        <a href="/session/{{ s.session_id }}" class="btn btn-sm">Open</a>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

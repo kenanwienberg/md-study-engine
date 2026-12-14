@@ -1,4 +1,4 @@
-"""Ende-zu-Ende-Tests der FastAPI-Webanwendung (AK-20 bis AK-23, AK-30, AK-33, AK-36)."""
+"""End-to-end tests for the FastAPI web application."""
 
 from __future__ import annotations
 
@@ -6,240 +6,238 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from lernapp.formate.sitzung import parse_sitzung
-from lernapp.web.app import create_app
+from mock_exam_server.formats.session import parse_session
+from mock_exam_server.web.app import create_app
 
-BEISPIELE = Path(__file__).parent / "beispiele"
+EXAMPLES = Path(__file__).parent / "examples"
 
-MEHRFACH_QUIZ = """---
-lernapp: quiz
+MULTI_QUIZ = """---
+exam: quiz
 format: 1
 quiz_id: multi-test
-titel: Mehrfachauswahl & Karteikarte
-tags: [it-recht, dsgvo]
-zeit_min: 10
+title: Multi-Select & Flashcards
+tags: [security, http]
+time_min: 10
 ---
 
-## multi-test-001 – Zwei Richtige
-- typ: mc
-- tags: art6
+## multi-test-001 – Two Correct Options
+- type: mc
+- tags: cookies
 
-### Frage
-Welche beiden Aussagen stimmen?
+### Question
+Which two statements are true?
 
-### Optionen
-- [x] Erste richtige Aussage
-- [ ] Falsche Aussage
-- [x] Zweite richtige Aussage
+### Options
+- [x] First true statement
+- [ ] False statement
+- [x] Second true statement
 
-### Erklärung
-A und C sind korrekt.
+### Explanation
+A and C are correct.
 
-## multi-test-002 – Karte in eigenen Worten
-- typ: karte
-- tags: art9
+## multi-test-002 – Flashcard in Own Words
+- type: card
+- tags: tls
 
-### Frage
-Erläutere Art. 9 DSGVO in eigenen Worten.
+### Question
+Explain Perfect Forward Secrecy (PFS) in your own words.
 
-### Lösung
-Grundsätzliches Verbot besonderer Kategorien personenbezogener Daten mit Ausnahmen in Abs. 2.
+### Solution
+Compromising the long-term private key does not reveal past TLS traffic because ephemeral keys (ECDHE) are used.
 """
 
 
-def _erzeuge_client(tmp_path: Path) -> tuple[TestClient, Path, Path]:
-    cfg_pfad = tmp_path / "config.toml"
-    cache_pfad = tmp_path / "cache"
-    daten_pfad = tmp_path / "01 - Studium" / "Lern-App"
-    app = create_app(config_pfad=cfg_pfad, cache_ordner=cache_pfad)
+def _create_client(tmp_path: Path) -> tuple[TestClient, Path, Path]:
+    cfg_path = tmp_path / "config.toml"
+    cache_path = tmp_path / "cache"
+    data_path = tmp_path / "01 - Study" / "MockExams"
+    app = create_app(config_path=cfg_path, cache_dir=cache_path)
     client = TestClient(app)
 
-    # Erster Aufruf leitet zu /setup weiter
+    # First request redirects to /setup
     resp = client.get("/", follow_redirects=False)
     assert resp.status_code == 303
     assert resp.headers["location"] == "/setup"
 
-    # Setup durchfuehren
+    # Complete setup
     resp_setup = client.post(
         "/setup",
-        data={"datenordner": str(daten_pfad), "port": "8765", "zeitzone": "Europe/Berlin"},
+        data={"data_dir": str(data_path), "port": "8765", "timezone": "local"},
         follow_redirects=False,
     )
     assert resp_setup.status_code == 303
-    return client, daten_pfad, cache_pfad
+    return client, data_path, cache_path
 
 
-def test_e2e_klausur_abgabe_mc_mehrfach_und_read_only(tmp_path: Path) -> None:
-    client, daten, _ = _erzeuge_client(tmp_path)
-    (daten / "quizze" / "multi-test.md").write_text(MEHRFACH_QUIZ, encoding="utf-8")
-    (daten / "quizze" / "dsgvo-erlaubnis-01.md").write_text(
-        (BEISPIELE / "quiz_gueltig.md").read_text(encoding="utf-8"), encoding="utf-8"
+def test_e2e_exam_submit_multi_select_review_and_read_only(tmp_path: Path) -> None:
+    client, data, _ = _create_client(tmp_path)
+    (data / "quizzes" / "multi-test.md").write_text(MULTI_QUIZ, encoding="utf-8")
+    (data / "quizzes" / "web-sec-01.md").write_text(
+        (EXAMPLES / "quiz_valid.md").read_text(encoding="utf-8"), encoding="utf-8"
     )
 
-    # Startseite zeigt beide Quizze
+    # Home page lists both quizzes
     r_home = client.get("/")
     assert r_home.status_code == 200
-    assert "Mehrfachauswahl &amp; Karteikarte" in r_home.text
-    assert "DSGVO – Erlaubnisgrundlagen" in r_home.text
+    assert "Multi-Select &amp; Flashcards" in r_home.text
+    assert "Web Security Basics" in r_home.text
 
-    # Klausur starten
-    r_start = client.post("/quiz/multi-test/starten", follow_redirects=False)
+    # Start exam
+    r_start = client.post("/quiz/multi-test/start", follow_redirects=False)
     assert r_start.status_code == 303
-    sitzung_url = r_start.headers["location"]
-    sitzung_id = sitzung_url.rsplit("/", 1)[-1]
+    session_url = r_start.headers["location"]
+    session_id = session_url.rsplit("/", 1)[-1]
 
-    # AK-20: Alle Fragen auf einer Seite, Countdown sichtbar, KEINE Musterloesung vor Abgabe
-    r_klausur = client.get(sitzung_url)
-    assert r_klausur.status_code == 200
-    assert "Mehrere Antworten richtig" in r_klausur.text
-    assert "Zeitlimit: 10 min" in r_klausur.text
-    assert "Grundsätzliches Verbot besonderer Kategorien" not in r_klausur.text
-    assert "A und C sind korrekt." not in r_klausur.text
+    # Exam page renders all questions, timer, and NEVER leaks solution before submit
+    r_exam = client.get(session_url)
+    assert r_exam.status_code == 200
+    assert "Multiple answers correct" in r_exam.text
+    assert "Time limit: 10 min" in r_exam.text
+    assert "Compromising the long-term private key" not in r_exam.text
+    assert "A and C are correct." not in r_exam.text
 
-    # AK-21: Speichern in Drive + Neustart -> Antwort bleibt erhalten
+    # Save to folder and verify normalized MC order (A, C)
     payload = {
-        "antworten": [
+        "answers": [
             {
-                "antwort_id": f"{sitzung_id}#001",
-                "gewaehlt": ["C", "A"],  # bewusst unsortiert -> App normalisiert auf A, C
-                "geraten": False,
+                "answer_id": f"{session_id}#001",
+                "selected": ["C", "A"],  # intentionally unsorted -> server sorts to A, C
+                "guessed": False,
             },
             {
-                "antwort_id": f"{sitzung_id}#002",
-                "antwort_text": "Art. 9 verbietet sensible Daten grds., Ausnahmen stehen in Abs. 2.",
-                "gemeldet_grund": "unklar",
-                "gemeldet_kommentar": "Beispiele erwuenscht",
+                "answer_id": f"{session_id}#002",
+                "answer_text": "PFS uses ephemeral ECDHE keys so past sessions remain secret.",
+                "reported_reason": "unclear",
+                "reported_comment": "Could include an example",
             },
         ],
-        "dauer_s": 125,
-        "zeit_ueberschritten_s": 0,
+        "duration_s": 125,
+        "overtime_s": 0,
     }
-    r_save = client.post(f"/api/sitzung/{sitzung_id}/speichern", json=payload)
+    r_save = client.post(f"/api/session/{session_id}/save", json=payload)
     assert r_save.status_code == 200
     assert r_save.json()["ok"] is True
 
-    # Datei im Drive-Ordner pruefen (AK-22: Originalreihenfolge A, C)
-    sitzung_pfad = daten / "sitzungen" / f"{sitzung_id}.md"
-    assert sitzung_pfad.is_file()
-    gelesen = parse_sitzung(sitzung_pfad.read_text(encoding="utf-8"))
-    assert gelesen.antworten[0].gewaehlt == ["A", "C"]
-    assert gelesen.antworten[1].antwort_text == "Art. 9 verbietet sensible Daten grds., Ausnahmen stehen in Abs. 2."
-    assert len(gelesen.gemeldet) == 1
+    session_path = data / "sessions" / f"{session_id}.md"
+    assert session_path.is_file()
+    parsed = parse_session(session_path.read_text(encoding="utf-8"))
+    assert parsed.answers[0].selected == ["A", "C"]
+    assert parsed.answers[1].answer_text == "PFS uses ephemeral ECDHE keys so past sessions remain secret."
+    assert len(parsed.reported) == 1
 
-    # Abgeben -> AK-22 exakte Mehrfachauswahl = richtig
-    r_submit = client.post(f"/api/sitzung/{sitzung_id}/abgeben", json=payload)
+    # Submit -> exact multi-select match = correct
+    r_submit = client.post(f"/api/session/{session_id}/submit", json=payload)
     assert r_submit.status_code == 200
-    assert r_submit.json()["weiterleitung"] == sitzung_url
+    assert r_submit.json()["redirect"] == session_url
 
-    # AK-23: Abgegebene Sitzung darf nicht mehr geaendert werden
-    assert client.post(f"/api/sitzung/{sitzung_id}/entwurf", json=payload).status_code == 409
-    assert client.post(f"/api/sitzung/{sitzung_id}/speichern", json=payload).status_code == 409
-    assert client.post(f"/api/sitzung/{sitzung_id}/abgeben", json=payload).status_code == 409
+    # Submitted session is read-only
+    assert client.post(f"/api/session/{session_id}/draft", json=payload).status_code == 409
+    assert client.post(f"/api/session/{session_id}/save", json=payload).status_code == 409
+    assert client.post(f"/api/session/{session_id}/submit", json=payload).status_code == 409
 
-    # Ergebnisseite zeigt MC-Ergebnis, Musterloesung und Claude-Hinweis
-    r_erg = client.get(sitzung_url)
-    assert r_erg.status_code == 200
-    assert "1 / 1 richtig" in r_erg.text
-    assert "Grundsätzliches Verbot besonderer Kategorien" in r_erg.text
-    assert f"sitzungen/{sitzung_id}.md" in r_erg.text
+    # Result page displays MC score, reference solution, and LLM review prompt
+    r_res = client.get(session_url)
+    assert r_res.status_code == 200
+    assert "1 / 1 correct" in r_res.text
+    assert "Compromising the long-term private key" in r_res.text
+    assert f"sessions/{session_id}.md" in r_res.text
 
-    # Jetzt Claude-Bewertung mit XSS-Versuch (AK-36) ablegen und neu einlesen (AK-33)
-    bewertung_pfad = daten / "bewertungen" / f"{sitzung_id}.md"
-    bewertung_pfad.write_text(
+    # Write LLM review with XSS payload -> reload -> verify sanitization & reload
+    review_path = data / "reviews" / f"{session_id}.md"
+    review_path.write_text(
         f"""---
-lernapp: bewertung
+exam: review
 format: 1
-sitzung_id: {sitzung_id}
-bewertet_von: Claude
-datum: 2026-12-16
+session_id: {session_id}
+reviewed_by: Claude
+date: 2026-12-16
 ---
 
-## {sitzung_id}#002
-- punkte: 0,5
-- fehlertypen: fundstelle-ungenau
+## {session_id}#002
+- points: 0,5
+- error_types: imprecise-reference
 
 ### Feedback
-Gute Kurzantwort! <script>alert("xss")</script><img src=x onerror="alert(2)">
+Good concise summary! <script>alert("xss")</script><img src=x onerror="alert(2)">
 
-## Empfehlungen
-1. Ausnahmetatbestaende in Art. 9 Abs. 2 lit. a-j wiederholen. `art9`
+## Recommendations
+1. Mention Diffie-Hellman key agreement explicitly. `tls`
 """,
         encoding="utf-8",
     )
 
-    client.post("/neu-einlesen", follow_redirects=False)
-    r_bew = client.get(sitzung_url)
-    assert r_bew.status_code == 200
-    assert "0.5 / 1 P." in r_bew.text
-    assert "fundstelle-ungenau" in r_bew.text
-    assert "Gute Kurzantwort!" in r_bew.text
-    # AK-36: Kein ausfuehrbares Skript im gerenderten HTML
-    assert "<script>" not in r_bew.text
-    assert "onerror=" not in r_bew.text
+    client.post("/reload", follow_redirects=False)
+    r_rev = client.get(session_url)
+    assert r_rev.status_code == 200
+    assert "0.5 / 1 pts" in r_rev.text
+    assert "imprecise-reference" in r_rev.text
+    assert "Good concise summary!" in r_rev.text
+    assert "<script>" not in r_rev.text
+    assert "onerror=" not in r_rev.text
 
-    # AK-33: Claude ueberschreibt Bewertung mit 1 Punkt -> nach Neu einlesen neuer Stand
-    bewertung_pfad.write_text(
-        bewertung_pfad.read_text(encoding="utf-8").replace("- punkte: 0,5", "- punkte: 1"),
+    # Update review to 1 point -> reload reflects updated score
+    review_path.write_text(
+        review_path.read_text(encoding="utf-8").replace("- points: 0,5", "- points: 1"),
         encoding="utf-8",
     )
-    client.post("/neu-einlesen", follow_redirects=False)
-    r_bew2 = client.get(sitzung_url)
-    assert "1 / 1 P." in r_bew2.text
-    assert "0.5 / 1 P." not in r_bew2.text
+    client.post("/reload", follow_redirects=False)
+    r_rev2 = client.get(session_url)
+    assert "1 / 1 pts" in r_rev2.text
+    assert "0.5 / 1 pts" not in r_rev2.text
 
-    # Auswertungsseite erreichbar & auswertung.md erzeugt
-    r_ausw = client.get("/auswertung")
-    assert r_ausw.status_code == 200
-    assert "fundstelle-ungenau" in r_ausw.text
-    assert (daten / "auswertung.md").is_file()
+    # Analytics page works & analytics.md generated
+    r_analytics = client.get("/analytics")
+    assert r_analytics.status_code == 200
+    assert "imprecise-reference" in r_analytics.text
+    assert (data / "analytics.md").is_file()
 
 
-def test_eigene_klausur_fragenset_generator(tmp_path: Path) -> None:
-    client, daten, _ = _erzeuge_client(tmp_path)
-    (daten / "quizze" / "dsgvo-erlaubnis-01.md").write_text(
-        (BEISPIELE / "quiz_gueltig.md").read_text(encoding="utf-8"), encoding="utf-8"
+def test_custom_exam_builder(tmp_path: Path) -> None:
+    client, data, _ = _create_client(tmp_path)
+    (data / "quizzes" / "web-sec-01.md").write_text(
+        (EXAMPLES / "quiz_valid.md").read_text(encoding="utf-8"), encoding="utf-8"
     )
-    (daten / "quizze" / "multi-test.md").write_text(MEHRFACH_QUIZ, encoding="utf-8")
+    (data / "quizzes" / "multi-test.md").write_text(MULTI_QUIZ, encoding="utf-8")
 
-    # Nur Karteikarten mit Tag art9 aus dem gesamten Pool waehlen
+    # Select only flashcards with tag 'tls' from across the pool
     resp = client.post(
-        "/auswahl/starten",
+        "/custom/start",
         data={
-            "typen": ["karte"],
-            "tags": ["art9"],
-            "anzahl": "5",
-            "zeit_min": "12",
+            "types": ["card"],
+            "tags": ["tls"],
+            "count": "5",
+            "time_min": "12",
         },
         follow_redirects=False,
     )
     assert resp.status_code == 303
     url = resp.headers["location"]
-    assert "_auswahl" in url
+    assert "_custom" in url
 
-    r_klausur = client.get(url)
-    assert r_klausur.status_code == 200
-    assert "Zeitlimit: 12 min" in r_klausur.text
-    assert "Frage 1" in r_klausur.text
-    assert "Frage 2" in r_klausur.text
-    assert "Frage 3" not in r_klausur.text  # Nur 2 Karteikarten haben Tag art9
+    r_exam = client.get(url)
+    assert r_exam.status_code == 200
+    assert "Time limit: 12 min" in r_exam.text
+    assert "Question 1" in r_exam.text
+    assert "Question 2" in r_exam.text
+    assert "Question 3" not in r_exam.text
 
 
-def test_fach_unterordner_filter(tmp_path: Path) -> None:
-    client, daten, _ = _erzeuge_client(tmp_path)
-    (daten / "quizze" / "3-semester" / "it-recht").mkdir(parents=True)
-    (daten / "quizze" / "3-semester" / "it-sicherheit").mkdir(parents=True)
+def test_subject_subfolder_filter(tmp_path: Path) -> None:
+    client, data, _ = _create_client(tmp_path)
+    (data / "quizzes" / "term-3" / "networking").mkdir(parents=True)
+    (data / "quizzes" / "term-3" / "security").mkdir(parents=True)
 
-    (daten / "quizze" / "3-semester" / "it-recht" / "dsgvo.md").write_text(
-        (BEISPIELE / "quiz_gueltig.md").read_text(encoding="utf-8"), encoding="utf-8"
+    (data / "quizzes" / "term-3" / "networking" / "web.md").write_text(
+        (EXAMPLES / "quiz_valid.md").read_text(encoding="utf-8"), encoding="utf-8"
     )
-    (daten / "quizze" / "3-semester" / "it-sicherheit" / "multi.md").write_text(
-        MEHRFACH_QUIZ, encoding="utf-8"
+    (data / "quizzes" / "term-3" / "security" / "multi.md").write_text(
+        MULTI_QUIZ, encoding="utf-8"
     )
 
     r_all = client.get("/")
-    assert "3-semester/it-recht" in r_all.text
-    assert "3-semester/it-sicherheit" in r_all.text
+    assert "term-3/networking" in r_all.text
+    assert "term-3/security" in r_all.text
 
-    r_filtered = client.get("/?ordner=3-semester/it-sicherheit")
-    assert "Mehrfachauswahl &amp; Karteikarte" in r_filtered.text
-    assert "DSGVO – Erlaubnisgrundlagen" not in r_filtered.text
+    r_filtered = client.get("/?folder=term-3/security")
+    assert "Multi-Select &amp; Flashcards" in r_filtered.text
+    assert "Web Security Basics" not in r_filtered.text

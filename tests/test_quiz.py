@@ -1,4 +1,4 @@
-"""Tests fuer den Quiz-Parser (AK-03, AK-10, AK-11, AK-12, Code-Bloecke)."""
+"""Tests for the quiz Markdown parser and validator."""
 
 from __future__ import annotations
 
@@ -6,253 +6,252 @@ from pathlib import Path
 
 import pytest
 
-from lernapp.formate.gemeinsam import FormatException
-from lernapp.formate.quiz import parse_quiz, pruefe_quizze_eindeutigkeit
+from mock_exam_server.formats.common import FormatException
+from mock_exam_server.formats.quiz import check_quizzes_uniqueness, parse_quiz
 
-BEISPIELE = Path(__file__).parent / "beispiele"
-
-
-def test_ak10_beispiel_quiz_einlesen() -> None:
-    pfad = BEISPIELE / "quiz_gueltig.md"
-    quiz = parse_quiz(pfad.read_text(encoding="utf-8"), pfad=pfad)
-
-    assert quiz.quiz_id == "dsgvo-erlaubnis-01"
-    assert quiz.titel == "DSGVO – Erlaubnisgrundlagen (Übung 1)"
-    assert quiz.tags == ["it-recht", "dsgvo"]
-    assert quiz.zeit_min == 20
-    assert quiz.quelle == "[[IT-Recht Klausur - Masterdoc]]"
-    assert len(quiz.fragen) == 3
-
-    f1, f2, f3 = quiz.fragen
-
-    assert f1.frage_id == "dsgvo-erlaubnis-01-001"
-    assert f1.typ == "mc"
-    assert f1.titel == "Videoüberwachung Ladengeschäft"
-    assert f1.tags == ["it-recht", "dsgvo", "art6", "lit-f"]
-    assert f1.fundstelle == "Art. 6 Abs. 1 S. 1 lit. f DSGVO"
-    assert f1.punkte == 1.0
-    assert f1.mischen is True
-    assert len(f1.optionen) == 4
-    assert [o.richtig for o in f1.optionen] == [False, False, False, True]
-    assert f1.erklaerung_md is not None
-
-    assert f2.frage_id == "dsgvo-erlaubnis-01-002"
-    assert f2.typ == "frei"
-    assert f2.punkte == 4.0
-    assert f2.tags == ["it-recht", "dsgvo", "art6", "lit-f", "pruefschema"]
-    assert f2.loesung_md is not None
-    assert f2.bewertung_md is not None
-
-    assert f3.frage_id == "dsgvo-erlaubnis-01-003"
-    assert f3.typ == "karte"
-    assert f3.titel is None
-    assert f3.tags == ["it-recht", "dsgvo", "art9"]
-    assert f3.punkte == 1.0
-    assert f3.loesung_md is not None
+EXAMPLES = Path(__file__).parent / "examples"
 
 
-def test_ak03_windows_crlf_und_bom() -> None:
-    lf_text = (BEISPIELE / "quiz_gueltig.md").read_text(encoding="utf-8")
+def test_parse_valid_example_quiz() -> None:
+    path = EXAMPLES / "quiz_valid.md"
+    quiz = parse_quiz(path.read_text(encoding="utf-8"), path=path)
+
+    assert quiz.quiz_id == "web-sec-01"
+    assert quiz.title == "Web Security Basics (Practice 1)"
+    assert quiz.tags == ["security", "http"]
+    assert quiz.time_min == 20
+    assert quiz.source == "[[Web Security - Master Notes]]"
+    assert len(quiz.questions) == 3
+
+    q1, q2, q3 = quiz.questions
+
+    assert q1.question_id == "web-sec-01-001"
+    assert q1.type == "mc"
+    assert q1.title == "Session Cookie Flags"
+    assert q1.tags == ["security", "http", "cookies", "xss"]
+    assert q1.reference == "OWASP Session Management"
+    assert q1.points == 1.0
+    assert q1.shuffle is True
+    assert len(q1.options) == 4
+    assert [o.correct for o in q1.options] == [False, False, False, True]
+    assert q1.explanation_md is not None
+
+    assert q2.question_id == "web-sec-01-002"
+    assert q2.type == "free"
+    assert q2.points == 4.0
+    assert q2.tags == ["security", "http", "csrf", "auth"]
+    assert q2.solution_md is not None
+    assert q2.rubric_md is not None
+
+    assert q3.question_id == "web-sec-01-003"
+    assert q3.type == "card"
+    assert q3.title is None
+    assert q3.tags == ["security", "http", "tls"]
+    assert q3.points == 1.0
+    assert q3.solution_md is not None
+
+
+def test_windows_crlf_and_bom() -> None:
+    lf_text = (EXAMPLES / "quiz_valid.md").read_text(encoding="utf-8")
     crlf_bom_text = "\ufeff" + lf_text.replace("\n", "\r\n")
 
     q_lf = parse_quiz(lf_text)
     q_win = parse_quiz(crlf_bom_text)
 
     assert q_win.quiz_id == q_lf.quiz_id
-    assert len(q_win.fragen) == len(q_lf.fragen)
-    for f_win, f_lf in zip(q_win.fragen, q_lf.fragen, strict=True):
-        assert f_win.frage_id == f_lf.frage_id
-        assert f_win.frage_md == f_lf.frage_md
-        assert f_win.optionen == f_lf.optionen
-        assert f_win.loesung_md == f_lf.loesung_md
+    assert len(q_win.questions) == len(q_lf.questions)
+    for q_w, q_l in zip(q_win.questions, q_lf.questions, strict=True):
+        assert q_w.question_id == q_l.question_id
+        assert q_w.question_md == q_l.question_md
+        assert q_w.options == q_l.options
+        assert q_w.solution_md == q_l.solution_md
 
 
-def test_ak11_tippfehler_loesung_meldet_datei_zeile_und_frage_id() -> None:
-    pfad = BEISPIELE / "quiz_kaputt_loesung.md"
+def test_broken_subsection_typo_reports_file_line_and_question_id() -> None:
+    path = EXAMPLES / "quiz_broken_solution.md"
     with pytest.raises(FormatException) as exc_info:
-        parse_quiz(pfad.read_text(encoding="utf-8"), pfad=pfad)
+        parse_quiz(path.read_text(encoding="utf-8"), path=path)
 
-    fehler = exc_info.value.fehler
-    loesung_fehler = [f for f in fehler if "Loesung" in f.nachricht]
-    assert len(loesung_fehler) == 1
-    f = loesung_fehler[0]
-    assert f.pfad == pfad
-    assert f.zeile == 14
-    assert f.frage_id == "kaputt-01-001"
-    assert str(pfad) in str(f)
-    assert ":14" in str(f)
-    assert "kaputt-01-001" in str(f)
+    errors = exc_info.value.errors
+    typo_errors = [e for e in errors if "Soluton" in e.message]
+    assert len(typo_errors) == 1
+    err = typo_errors[0]
+    assert err.path == path
+    assert err.line == 14
+    assert err.question_id == "broken-01-001"
+    assert str(path) in str(err)
+    assert ":14" in str(err)
+    assert "broken-01-001" in str(err)
 
 
-def test_ak12_doppelte_frage_id_und_quiz_id_ueber_zwei_dateien() -> None:
+def test_duplicate_question_id_and_quiz_id_across_files() -> None:
     q1_text = """---
-lernapp: quiz
+exam: quiz
 quiz_id: quiz-a
-titel: Quiz A
+title: Quiz A
 ---
 
-## gemeinsame-frage-001
-- typ: karte
+## shared-question-001
+- type: card
 
-### Frage
-Frage A
+### Question
+Question A
 
-### Lösung
-Loesung A
+### Solution
+Solution A
 """
     q2_text = """---
-lernapp: quiz
+exam: quiz
 quiz_id: quiz-b
-titel: Quiz B
+title: Quiz B
 ---
 
-## gemeinsame-frage-001
-- typ: karte
+## shared-question-001
+- type: card
 
-### Frage
-Frage B
+### Question
+Question B
 
-### Lösung
-Loesung B
+### Solution
+Solution B
 """
-    p1 = Path("quizze/a.md")
-    p2 = Path("quizze/b.md")
-    q1 = parse_quiz(q1_text, pfad=p1)
-    q2 = parse_quiz(q2_text, pfad=p2)
+    p1 = Path("quizzes/a.md")
+    p2 = Path("quizzes/b.md")
+    q1 = parse_quiz(q1_text, path=p1)
+    q2 = parse_quiz(q2_text, path=p2)
 
-    duplikate = pruefe_quizze_eindeutigkeit([q1, q2])
-    assert p1 in duplikate
-    assert p2 in duplikate
-    assert any(f.frage_id == "gemeinsame-frage-001" for f in duplikate[p1])
-    assert any(f.frage_id == "gemeinsame-frage-001" for f in duplikate[p2])
+    dups = check_quizzes_uniqueness([q1, q2])
+    assert p1 in dups
+    assert p2 in dups
+    assert any(e.question_id == "shared-question-001" for e in dups[p1])
+    assert any(e.question_id == "shared-question-001" for e in dups[p2])
 
-    # Auch doppelte quiz_id pruefen
-    q3_text = q2_text.replace("quiz-b", "quiz-a").replace("gemeinsame-frage-001", "andere-001")
-    p3 = Path("quizze/c.md")
-    q3 = parse_quiz(q3_text, pfad=p3)
-    duplikate_qid = pruefe_quizze_eindeutigkeit([q1, q3])
-    assert p1 in duplikate_qid
-    assert p3 in duplikate_qid
+    q3_text = q2_text.replace("quiz-b", "quiz-a").replace("shared-question-001", "other-001")
+    p3 = Path("quizzes/c.md")
+    q3 = parse_quiz(q3_text, path=p3)
+    dups_qid = check_quizzes_uniqueness([q1, q3])
+    assert p1 in dups_qid
+    assert p3 in dups_qid
 
 
-def test_fenced_code_blocks_schuetzen_ueberschriften() -> None:
+def test_fenced_code_blocks_protect_headings() -> None:
     text = """---
-lernapp: quiz
+exam: quiz
 format: 1
 quiz_id: code-test-01
-titel: Markdown & Python Code-Bloecke
+title: Markdown & Python Code Blocks
 ---
 
 ## code-test-01-001
-- typ: frei
-- punkte: 2
+- type: free
+- points: 2
 
-### Frage
-Erklaere folgenden Markdown- und Python-Code:
+### Question
+Explain the following Markdown and Python snippets:
 
 ```markdown
-## Keine neue Frage
-### Keine Unterueberschrift
+## Not a new question
+### Not a subsection
 ```
 
 ~~~python
-## Kommentar mit zwei Rauten
-### Kommentar mit drei Rauten
+## Comment with two hashes
+### Comment with three hashes
 def foo():
     return 42
 ~~~
 
-### Lösung
-Code-Bloecke werden nicht als Quiz-Abschnitte interpretiert.
+### Solution
+Code blocks are not interpreted as quiz sections.
 """
     quiz = parse_quiz(text)
-    assert len(quiz.fragen) == 1
-    assert "## Keine neue Frage" in quiz.fragen[0].frage_md
-    assert "### Kommentar mit drei Rauten" in quiz.fragen[0].frage_md
-    assert quiz.fragen[0].loesung_md == "Code-Bloecke werden nicht als Quiz-Abschnitte interpretiert."
+    assert len(quiz.questions) == 1
+    assert "## Not a new question" in quiz.questions[0].question_md
+    assert "### Comment with three hashes" in quiz.questions[0].question_md
+    assert quiz.questions[0].solution_md == "Code blocks are not interpreted as quiz sections."
 
 
-def test_strenge_validierungsregeln() -> None:
-    # frei ohne punkte
-    ohne_punkte = """---
-lernapp: quiz
+def test_strict_validation_rules() -> None:
+    # free without points
+    no_points = """---
+exam: quiz
 quiz_id: test-1
-titel: Test
+title: Test
 ---
 
 ## test-1-001
-- typ: frei
+- type: free
 
-### Frage
-Hallo?
+### Question
+Hello?
 
-### Lösung
-Welt.
+### Solution
+World.
 """
     with pytest.raises(FormatException) as exc1:
-        parse_quiz(ohne_punkte)
-    assert any("punkte" in f.nachricht for f in exc1.value.fehler)
+        parse_quiz(no_points)
+    assert any("points" in e.message for e in exc1.value.errors)
 
-    # mischen bei nicht-mc
-    mischen_frei = """---
-lernapp: quiz
+    # shuffle on non-mc
+    shuffle_free = """---
+exam: quiz
 quiz_id: test-2
-titel: Test
+title: Test
 ---
 
 ## test-2-001
-- typ: frei
-- punkte: 1
-- mischen: nein
+- type: free
+- points: 1
+- shuffle: no
 
-### Frage
-Hallo?
+### Question
+Hello?
 
-### Lösung
-Welt.
+### Solution
+World.
 """
     with pytest.raises(FormatException) as exc2:
-        parse_quiz(mischen_frei)
-    assert any("mischen" in f.nachricht for f in exc2.value.fehler)
+        parse_quiz(shuffle_free)
+    assert any("shuffle" in e.message for e in exc2.value.errors)
 
-    # MC ohne richtige Option
-    mc_ohne_richtig = """---
-lernapp: quiz
+    # MC without correct option
+    mc_no_correct = """---
+exam: quiz
 quiz_id: test-3
-titel: Test
+title: Test
 ---
 
 ## test-3-001
-- typ: mc
+- type: mc
 
-### Frage
-Waehle:
+### Question
+Choose:
 
-### Optionen
+### Options
 - [ ] A
 - [ ] B
 """
     with pytest.raises(FormatException) as exc3:
-        parse_quiz(mc_ohne_richtig)
-    assert any("mindestens eine richtige Option" in f.nachricht for f in exc3.value.fehler)
+        parse_quiz(mc_no_correct)
+    assert any("at least one correct option" in e.message for e in exc3.value.errors)
 
-    # Nicht unterstuetzte format-Version
-    falsches_format = """---
-lernapp: quiz
+    # Unsupported format version
+    bad_format = """---
+exam: quiz
 format: 2
 quiz_id: test-4
-titel: Test
+title: Test
 ---
 
 ## test-4-001
-- typ: karte
+- type: card
 
-### Frage
+### Question
 A
 
-### Lösung
+### Solution
 B
 """
     with pytest.raises(FormatException) as exc4:
-        parse_quiz(falsches_format)
-    assert any("Formatversion" in f.nachricht for f in exc4.value.fehler)
+        parse_quiz(bad_format)
+    assert any("format version" in e.message.lower() for e in exc4.value.errors)

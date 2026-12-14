@@ -3,10 +3,21 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lernapp"
+name = "markdown-mock-exam-server"
 version = "0.1.0"
-description = "Lokale Lern-App fuer Markdown-basierte Quizze, Klausuren und Claude-Bewertungen"
+description = "Local-first web server for Markdown-based mock exams, quizzes, and flashcards with an LLM grading loop"
+readme = "README.md"
 requires-python = ">=3.12"
+keywords = [
+    "markdown",
+    "mock-exam",
+    "quiz",
+    "flashcards",
+    "obsidian",
+    "llm",
+    "study-tool",
+    "exam-prep",
+]
 dependencies = [
     "PyYAML>=6.0.2",
     "fastapi>=0.115",
@@ -19,7 +30,8 @@ dependencies = [
 ]
 
 [project.scripts]
-lernapp = "lernapp.__main__:main"
+mock-exam = "mock_exam_server.__main__:main"
+markdown-mock-exam-server = "mock_exam_server.__main__:main"
 
 [dependency-groups]
 dev = [
@@ -28,7 +40,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/lernapp"]
+packages = ["src/mock_exam_server"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

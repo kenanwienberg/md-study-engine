@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Settings – Markdown Mock Exam Server{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 680px; margin: 1rem auto;">
+  <h2>Configure Data Folder</h2>
+  <p class="muted">
+    Choose the folder (e.g. your Obsidian vault or a cloud-synced directory) where your quizzes,
+    sessions, and reviews are stored as Markdown files. On first launch, the server creates
+    <code>quizzes/</code>, <code>sessions/</code>, <code>reviews/</code>,
+    <code>error-types.md</code>, and <code>FORMAT.md</code> – existing files are never overwritten.
+  </p>
+
+  {% if error %}
+  <div class="alert alert-err">{{ error }}</div>
+  {% endif %}
+  {% if notice %}
+  <div class="alert alert-ok">{{ notice }}</div>
+  {% endif %}
+
+  <form method="post" action="/setup">
+    <div class="form-row">
+      <label for="data_dir">Data Folder Path</label>
+      <input
+        type="text"
+        id="data_dir"
+        name="data_dir"
+        required
+        placeholder="/path/to/your/obsidian-vault/mock-exams"
+        value="{{ config.data_dir or '' }}"
+      >
+    </div>
+
+    <div class="grid-2" style="grid-template-columns: 1fr 1fr; gap: 0.9rem;">
+      <div class="form-row">
+        <label for="port">Port (127.0.0.1 only)</label>
+        <input type="number" id="port" name="port" min="1024" max="65535" value="{{ config.port }}">
+      </div>
+      <div class="form-row">
+        <label for="timezone">Timezone</label>
+        <input
+          type="text"
+          id="timezone"
+          name="timezone"
+          placeholder="local or IANA timezone (e.g. UTC, America/New_York, Europe/Berlin)"
+          value="{{ config.timezone }}"
+        >
+      </div>
+    </div>
+
+    <div style="display:flex; gap:0.6rem; align-items:center;">
+      <button type="submit" class="btn btn-primary">Save &amp; Load Folder</button>
+      {% if config.data_dir %}
+      <a href="/" class="btn">Back to Home</a>
+      {% endif %}
+    </div>
+  </form>
+
+  <p class="muted" style="margin-top: 1.2rem; font-size: 0.82rem;">
+    Config file: <code>{{ config_path }}</code>
+  </p>
+</div>
+{% endblock %}

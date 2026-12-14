@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Results: {{ session.quiz_title }} – Markdown Mock Exam Server{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap;">
+    <div>
+      <h2 style="margin-bottom:0.25rem;">{{ session.quiz_title }}</h2>
+      <div class="muted">
+        Session <code>{{ session.session_id }}</code> · Submitted: {{ (session.submitted_at or session.started_at)[:16].replace("T", " ") }}
+        {% if session.duration_s %}· Duration: {{ (session.duration_s // 60) }} min {{ (session.duration_s % 60) }} s{% endif %}
+        {% if session.overtime_s %}
+        · <span style="color:var(--err); font-weight:600;">Overtime by {{ session.overtime_s }} s</span>
+        {% endif %}
+      </div>
+    </div>
+    <div>
+      {% if review %}
+      <span class="badge badge-reviewed" style="font-size:0.9rem; padding:0.3rem 0.75rem;">
+        Reviewed: {{ earned|num }} / {{ max_points|num }} pts ({{ score|pct }})
+      </span>
+      {% elif not needs_review %}
+      <span class="badge badge-reviewed" style="font-size:0.9rem; padding:0.3rem 0.75rem;">
+        MC Result: {{ mc_correct }} / {{ mc_total }} correct ({{ score|pct }})
+      </span>
+      {% else %}
+      <span class="badge badge-awaiting" style="font-size:0.9rem; padding:0.3rem 0.75rem;">
+        Submitted – awaiting LLM review
+      </span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if mc_total > 0 %}
+  <p style="margin: 0.75rem 0 0;">
+    <strong>Multiple Choice (auto-graded):</strong> {{ mc_correct }} / {{ mc_total }} correct
+  </p>
+  {% endif %}
+</div>
+
+{% if needs_review and not review %}
+<div class="alert alert-info">
+  <strong>Next step: Have your LLM grade this session</strong>
+  <p style="margin:0.35rem 0 0.6rem;">
+    Pass <code>{{ filename }}</code> to your LLM (or copy the ready-to-use grading prompt), then click
+    <strong>Reload Folder</strong> above.
+  </p>
+  <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+    <button type="button" class="btn btn-sm" data-copy="{{ filename }}">Copy Filename</button>
+    <button type="button" class="btn btn-sm btn-primary" data-copy="{{ llm_prompt }}">Copy Grading Prompt</button>
+  </div>
+</div>
+{% endif %}
+
+{% if review %}
+  {% if review.notices %}
+  <div class="alert alert-warn">
+    <strong>Notices while loading review ({{ review.notices|length }}):</strong>
+    <ul style="margin:0.35rem 0 0 1.2rem;">
+      {% for n in review.notices %}
+      <li>{{ n }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if review.overall_md %}
+  <div class="card">
+    <h2>Overall Assessment ({{ review.reviewed_by or 'LLM' }}, {{ review.date }})</h2>
+    <div class="md-body">{{ review.overall_md|md }}</div>
+  </div>
+  {% endif %}
+
+  {% if review.recommendations %}
+  <div class="card" style="border-color:#93c5fd; background:#f8fbff;">
+    <h2>Recommended Next Steps</h2>
+    <ol style="padding-left:1.3rem; margin:0.25rem 0 0;">
+      {% for rec in review.recommendations %}
+      <li style="margin-bottom:0.55rem;">
+        {{ rec.text|md_inline }}
+        {% if rec.tags %}
+        <div class="tag-list" style="margin-top:0.2rem;">
+          {% for t in rec.tags %}<span class="tag">{{ t }}</span>{% endfor %}
+        </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+  {% endif %}
+
+  {% if review.question_corrections or review.new_error_types %}
+  <div class="card">
+    <h2>To Review (LLM Suggestions – no files modified automatically)</h2>
+    {% if review.question_corrections %}
+    <h3>Question Corrections</h3>
+    <ul>
+      {% for qc in review.question_corrections %}
+      <li><code>{{ qc.question_id }}</code>: {{ qc.note }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if review.new_error_types %}
+    <h3>Suggested New Error Types</h3>
+    <ul>
+      {% for net in review.new_error_types %}
+      <li><code>{{ net.slug }}</code>: {{ net.description }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  {% endif %}
+{% endif %}
+
+{% for av in answer_views %}
+{% set a = av.answer %}
+<section class="card">
+  <div class="question-header">
+    <div>
+      <span class="question-num">Question {{ av.num }}</span>
+      <span class="badge" style="margin-left:0.4rem;">
+        {% if a.type == 'mc' %}MC{% elif a.type == 'free' %}Free-text{% else %}Flashcard{% endif %}
+      </span>
+      {% if a.type == 'mc' %}
+        {% if a.result == 'correct' %}
+        <span class="badge badge-ok" style="margin-left:0.3rem;">Correct ({{ a.max_points|num }} / {{ a.max_points|num }} pts)</span>
+        {% else %}
+        <span class="badge badge-err" style="margin-left:0.3rem;">Incorrect (0 / {{ a.max_points|num }} pts)</span>
+        {% endif %}
+        {% if a.guessed %}
+        <span class="badge badge-awaiting" style="margin-left:0.3rem;">Guessed</span>
+        {% endif %}
+      {% elif av.entry and av.entry.points is not none %}
+        <span class="badge badge-in_progress" style="margin-left:0.3rem;">
+          {{ av.entry.points|num }} / {{ a.max_points|num }} pts
+        </span>
+      {% else %}
+        <span class="badge badge-awaiting" style="margin-left:0.3rem;">
+          Not yet graded (max. {{ a.max_points|num }} pts)
+        </span>
+      {% endif %}
+    </div>
+    <div class="muted"><code>{{ a.answer_id }}</code></div>
+  </div>
+
+  <div class="md-body">{{ av.question_md|md }}</div>
+
+  {% if a.type == 'mc' %}
+  <div style="margin-top:0.75rem;">
+    {% for letter, opt_text in av.options %}
+    {% set is_correct = letter in a.correct %}
+    {% set is_selected = letter in a.selected %}
+    <div class="mc-option {{ 'correct' if is_correct else ('incorrect' if is_selected and not is_correct else '') }}" style="cursor:default;">
+      <strong>{{ letter }}.</strong>
+      <div style="flex:1;">
+        {{ opt_text }}
+        {% if is_selected and is_correct %}
+        <span class="badge badge-ok" style="margin-left:0.4rem;">Your choice · Correct</span>
+        {% elif is_selected and not is_correct %}
+        <span class="badge badge-err" style="margin-left:0.4rem;">Your choice</span>
+        {% elif is_correct %}
+        <span class="badge badge-ok" style="margin-left:0.4rem;">Correct answer</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <h3>Your Answer</h3>
+  <div class="answer-box">{{ a.answer_text if a.answer_text else '(no answer)' }}</div>
+  {% endif %}
+
+  {% if a.solution_md %}
+  <div class="solution-box">
+    <strong>Reference Solution</strong>
+    {% if a.reference %}<span class="muted" style="margin-left:0.5rem;">Reference: {{ a.reference }}</span>{% endif %}
+    <div class="md-body" style="margin-top:0.35rem;">{{ a.solution_md|md }}</div>
+    {% if a.rubric_md %}
+    <div style="margin-top:0.65rem; padding-top:0.55rem; border-top:1px solid var(--border);">
+      <strong>Grading Rubric</strong>
+      <div class="md-body" style="margin-top:0.25rem;">{{ a.rubric_md|md }}</div>
+    </div>
+    {% endif %}
+  </div>
+  {% elif av.explanation_md %}
+  <div class="solution-box">
+    <strong>Explanation</strong>
+    <div class="md-body" style="margin-top:0.25rem;">{{ av.explanation_md|md }}</div>
+  </div>
+  {% endif %}
+
+  {% if av.entry %}
+  <div class="feedback-box">
+    <strong>Feedback from {{ review.reviewed_by or 'LLM' }}</strong>
+    {% if av.et_badges %}
+    <div class="tag-list" style="margin:0.45rem 0;">
+      {% for b in av.et_badges %}
+      <span class="et-badge {{ 'unknown' if not b.in_catalog else '' }}" title="{{ b.category }}">
+        <code>{{ b.slug }}</code> – {{ b.description }}
+      </span>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if av.entry.feedback_md %}
+    <div class="md-body" style="margin-top:0.35rem;">{{ av.entry.feedback_md|md }}</div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if av.reported %}
+  <p class="muted" style="margin:0.65rem 0 0;">
+    Reported ({{ av.reported.reason or 'note' }}): {{ av.reported.comment }}
+  </p>
+  {% endif %}
+</section>
+{% endfor %}
+
+<div style="margin-top:1rem;">
+  <a href="/" class="btn">Back to Home</a>
+</div>
+{% endblock %}

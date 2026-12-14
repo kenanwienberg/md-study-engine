@@ -1,57 +1,99 @@
-# ExamMD
+# Markdown Mock Exam Server
 
-**Local-first Markdown Mock Exams & LLM Study Pipeline**
+A local-first web server for **Markdown-based mock exams, quizzes, and flashcards** with an LLM grading loop (built for Obsidian, Claude, ChatGPT, Gemini, or local LLMs).
 
-Eine schlanke, lokale Web-App für **Markdown-basierte Quizze, Klausuren und Karteikarten** mit LLM-Bewertungs-Kreislauf (z. B. Claude + Obsidian + Google Drive).
-
-**Architekturprinzip:** Reines Markdown ist die einzige Datenquelle – keine Datenbank, keine Cloud-Abhängigkeit, keine externen CDNs.
+**Core principle:** Plain Markdown files are the single source of truth — no database, no cloud lock-in, and zero external CDNs.
 
 ```text
-LLM schreibt Quiz (quizze/*.md)
-  → App: Klausur im Browser (MC, Freitext, Karteikarte in eigenen Worten)
-    → App speichert Antworten als Markdown (sitzungen/*.md)
-      → LLM bewertet & vergibt Fehlertypen (bewertungen/*.md)
-        → App zeigt Feedback & erzeugt auswertung.md für das nächste gezielte Quiz
+LLM or you write a mock exam (quizzes/*.md)
+  → Server: take the exam in your browser (MC, free-text, flashcards in your own words)
+    → Server saves answers as plain Markdown (sessions/*.md)
+      → LLM grades responses & tags error types (reviews/*.md)
+        → Server displays feedback & updates analytics.md to generate targeted follow-up exams
 ```
 
-## Features
+## Why Markdown Mock Exam Server?
 
-- **Markdown als einzige Wahrheit:** Alle Dateien sind reguläres Obsidian-Markdown mit YAML-Frontmatter (`format: 1`), deterministischem Writer und verlustfreiem Zitatblock-Round-Trip.
-- **Klausurmodus im Browser (`127.0.0.1`):**
-  - Multiple Choice (Einzel- und Mehrfachauswahl, gemischt, Originalbuchstaben in der Sitzungsdatei)
-  - Freitext & **Karteikarten in eigenen Worten** (Musterlösungen bleiben bis zur Abgabe verborgen)
-  - Countdown-Timer (`zeit_min` & `zeit_ueberschritten_s`), Sticky-Navigation, „Frage melden“
-  - **2-Stufen-Autosave:** schneller lokaler Entwurfs-Cache (2 s) + atomares Drive-Speichern mit SHA-256-Konfliktschutz (extern geänderte Dateien werden nie überschrieben)
-- **Fragenset-Generator & Fach-Filter:** Quizze rekursiv aus Unterordnern (`quizze/<semester>/<fach>/`), eigene Klausuren aus Tags, Fächern, Fragetypen oder früher falschen Fragen zusammenstellen.
-- **Bewertung & Auswertung:** Fehlertolerantes Einlesen von LLM-Bewertungen, farbige Fehlertypen-Badges aus `fehlertypen.md`, Empfehlungen, sortierbare Schwachstellen-Tabellen und automatisch aktualisierte `auswertung.md`.
-- **CLI-Validator:** `uv run lernapp pruefen <Datei|Ordner>` prüft Quizze, Sitzungen, Bewertungen und `fehlertypen.md`.
+- **Markdown as the single source of truth:** Every quiz, session, review, and error-type catalog is regular Obsidian-compatible Markdown with YAML frontmatter (`format: 1`), deterministic serialization, and lossless blockquote round-tripping.
+- **Distraction-free exam mode in your browser (`127.0.0.1`):**
+  - **Multiple Choice** (single & multi-select, per-session deterministic shuffling, canonical option letters saved to the session file)
+  - **Free-text & Flashcards in your own words** (reference solutions and grading rubrics stay hidden until submission)
+  - **Countdown timer** (`time_min` & `overtime_s`), sticky question navigator, keyboard shortcuts (`Cmd/Ctrl+S`, `1–9`), and inline "Report question" flags
+  - **Two-stage autosave:** fast local draft cache (2 s) + atomic folder saves with SHA-256 conflict protection (externally edited files in Obsidian are never overwritten)
+- **Custom Mock Exam Builder & Subject Filters:** Organize quizzes recursively in subfolders (`quizzes/<term>/<subject>/`) and mix custom exams by subject, topic tag, question type, or previously missed questions.
+- **LLM Review & Weakness Analytics:** Fault-tolerant parsing of LLM grading files, color-coded error-type badges from `error-types.md`, actionable study recommendations, sortable weakness tables, and auto-updated `analytics.md`.
+- **CLI Validator:** `uv run mock-exam check <file|folder>` validates quizzes, sessions, reviews, and `error-types.md` across your vault.
 
-## Schnellstart
+## Example Quiz File
 
-Voraussetzung: [uv](https://docs.astral.sh/uv/) (Python ≥ 3.12 wird automatisch verwaltet).
+```markdown
+---
+exam: quiz
+format: 1
+quiz_id: http-security-01
+title: Web & HTTP Security Basics
+tags: [security, http]
+time_min: 15
+---
+
+## http-security-01-001 – Cookie Flags
+- type: mc
+- tags: cookies, xss
+
+### Question
+Which `Set-Cookie` attribute prevents client-side JavaScript (`document.cookie`) from reading a session cookie?
+
+### Options
+- [ ] `Secure`
+- [x] `HttpOnly`
+- [ ] `SameSite=Lax`
+
+### Explanation
+`HttpOnly` blocks script access to the cookie, mitigating session theft via XSS.
+
+## http-security-01-002 – CSRF Mitigation
+- type: free
+- points: 3
+- tags: csrf
+
+### Question
+Explain how synchronizer tokens protect against Cross-Site Request Forgery (CSRF).
+
+### Solution
+The server embeds an unpredictable per-session/per-request secret token in state-changing requests and validates it on submission; cross-origin attackers cannot read or forge this token.
+
+### Rubric
+- 1 pt: unpredictable secret token generated by server
+- 1 pt: validated on state-changing requests
+- 1 pt: explains why cross-origin attacker cannot read/supply it
+```
+
+## Quick Start
+
+Prerequisite: [uv](https://docs.astral.sh/uv/) (Python >= 3.12 is managed automatically).
 
 ```bash
-git clone https://github.com/kenanwienberg/lernapp.git
-cd lernapp
-uv run lernapp
+git clone https://github.com/kenanwienberg/markdown-mock-exam-server.git
+cd markdown-mock-exam-server
+uv run mock-exam
 ```
 
-Oder per Doppelklick starten:
+Or launch with a double-click:
 - **macOS:** `start.command`
 - **Windows:** `start.bat`
 - **Linux:** `start.sh`
 
-Beim ersten Start fragt die App im Browser nach dem gewünschten Datenordner (z. B. im gespiegelten Google Drive oder Obsidian-Vault) und legt dort automatisch `quizze/`, `sitzungen/`, `bewertungen/`, `fehlertypen.md` und `FORMAT.md` an.
+On first launch, the web UI asks you to pick your data folder (for example, inside an Obsidian vault or synced folder) and automatically creates `quizzes/`, `sessions/`, `reviews/`, `error-types.md`, and `FORMAT.md` without overwriting existing files.
 
-## Dateiformate, Richtlinie & Roadmap
+## File Formats, Spec & Roadmap
 
-- Schreib- und Rendering-Richtlinie für Quizze, Karteikarten und Bewertungen: [`FORMAT.md`](FORMAT.md)
-- Ausbaustufen & langfristige Vision (u. a. natives Obsidian-Plugin): [`ROADMAP.md`](ROADMAP.md)
+- Full Markdown specification & LLM grading format: [`FORMAT.md`](FORMAT.md)
+- Planned milestones & long-term Obsidian plugin vision: [`ROADMAP.md`](ROADMAP.md)
 
-## Entwicklung & Tests
+## Development & Tests
 
 ```bash
 uv sync
 uv run pytest -v
-uv run lernapp pruefen tests/beispiele/quiz_gueltig.md
+uv run mock-exam check tests/examples/quiz_valid.md
 ```
