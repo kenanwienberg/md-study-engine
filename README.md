@@ -22,7 +22,7 @@ LLM or you write a mock exam (quizzes/*.md)
   - **Two-stage autosave:** fast local draft cache (2 s) + atomic folder saves with SHA-256 conflict protection (externally edited files in Obsidian are never overwritten)
 - **Custom Mock Exam Builder & Subject Filters:** Organize quizzes recursively in subfolders (`quizzes/<term>/<subject>/`) and mix custom exams by subject, topic tag, question type, or previously missed questions.
 - **LLM Review & Weakness Analytics:** Fault-tolerant parsing of LLM grading files, color-coded error-type badges from `error-types.md`, actionable study recommendations, sortable weakness tables, and auto-updated `analytics.md`.
-- **CLI Validator:** `uv run mock-exam check <file|folder>` validates quizzes, sessions, reviews, and `error-types.md` across your vault.
+- **CLI Validator:** `uv run md-study-engine check <file|folder>` validates quizzes, sessions, reviews, and `error-types.md` across your vault.
 
 ## Example Quiz File
 
@@ -70,12 +70,24 @@ The server embeds an unpredictable per-session/per-request secret token in state
 
 ## Quick Start
 
+### Option 1: One-Paste Setup with Your AI Agent *(Recommended)*
+
+Using **Claude Code, Antigravity, Cowork, Codex, Cursor**, or another coding agent? Just paste this prompt:
+
+```text
+Read https://raw.githubusercontent.com/kenanwienberg/md-study-engine/main/AGENTS.md and set up md-study-engine for my study folder.
+```
+
+Your agent will install `uv` (if needed), clone the repo locally, initialize your Obsidian/study data folder, configure `config.toml`, optionally generate your first mock exam from your notes, and start the server. See [`AGENTS.md`](AGENTS.md) for the exact playbook.
+
+### Option 2: Manual Setup
+
 Prerequisite: [uv](https://docs.astral.sh/uv/) (Python >= 3.12 is managed automatically).
 
 ```bash
 git clone https://github.com/kenanwienberg/md-study-engine.git
 cd md-study-engine
-uv run mock-exam
+uv run md-study-engine
 ```
 
 Or launch with a double-click:
@@ -85,8 +97,9 @@ Or launch with a double-click:
 
 On first launch, the web UI asks you to pick your data folder (for example, inside an Obsidian vault or synced folder) and automatically creates `quizzes/`, `sessions/`, `reviews/`, `error-types.md`, and `FORMAT.md` without overwriting existing files.
 
-## File Formats, Spec & Roadmap
+## File Formats, Agent Guide & Roadmap
 
+- AI agent setup & daily study-loop playbook: [`AGENTS.md`](AGENTS.md)
 - Full Markdown specification & LLM grading format: [`FORMAT.md`](FORMAT.md)
 - Planned milestones & long-term Obsidian plugin vision: [`ROADMAP.md`](ROADMAP.md)
 
@@ -95,5 +108,5 @@ On first launch, the web UI asks you to pick your data folder (for example, insi
 ```bash
 uv sync
 uv run pytest -v
-uv run mock-exam check tests/examples/quiz_valid.md
+uv run md-study-engine check tests/examples/quiz_valid.md
 ```
