@@ -26,7 +26,9 @@ def test_fehlertypen_beispiel_und_startkatalog(tmp_path: Path) -> None:
 
     # Startkatalog selbst muss gueltig sein
     start_katalog = parse_fehlertypen(STARTKATALOG_MD)
-    assert len(start_katalog) == 11
+    assert len(start_katalog) == 14
+    assert "begruendung-fehlt" in start_katalog
+    assert "rechenfehler" in start_katalog
     assert start_katalog.format_version == 1
 
     # schreibe_startkatalog ueberschreibt nie bestehende Dateien (FA-04)

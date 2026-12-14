@@ -37,8 +37,13 @@ format: 1
 ## Inhalt
 - subsumtion-fehlt: Norm genannt, aber nicht auf den Fall angewendet
 - abwaegung-oberflaechlich: Interessenabwägung ohne konkrete Argumente
-- begriff-falsch: Fachbegriff falsch verwendet
+- begruendung-fehlt: Behauptung ohne „weil“-Begründung oder Herleitung
+- begriff-falsch: Fachbegriff falsch verwendet oder verwechselt
 - sachverhalt-uebersehen: wichtige Angabe aus dem Fall nicht genutzt
+
+## Rechnen & Methode
+- formel-falsch: falsche Formel oder falscher Ansatz gewählt
+- rechenfehler: richtiger Ansatz, aber Rechen- oder Einheitenfehler
 
 ## Form
 - unvollstaendig: Teilfrage nicht beantwortet

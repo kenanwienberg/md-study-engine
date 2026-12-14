@@ -67,6 +67,7 @@ class SitzungSpeichernPayload(BaseModel):
 @dataclass
 class QuizZeileView:
     quiz: Quiz
+    ordner: str
     status_code: str  # "neu", "in_bearbeitung", "wartet", "bewertet"
     status_label: str
     letzte_sitzung_id: str | None = None
@@ -108,6 +109,19 @@ def zerlege_mc_frage_kopie(frage_kopie_md: str) -> tuple[str, list[tuple[str, st
     while frage_zeilen and frage_zeilen[-1].strip() == "":
         frage_zeilen.pop()
     return "\n".join(frage_zeilen), optionen
+
+
+def _quiz_unterordner(quiz: Quiz, datenordner: Path) -> str:
+    """Ermittelt den relativen Unterordner unterhalb von quizze/ (z. B. '3-semester/it-sicherheit')."""
+    if quiz.pfad is None:
+        return ""
+    quiz_root = datenordner / "quizze"
+    try:
+        rel = quiz.pfad.parent.relative_to(quiz_root)
+    except ValueError:
+        return ""
+    text = rel.as_posix()
+    return "" if text == "." else text
 
 
 def _finde_frage(bestand: Bestand, frage_id: str) -> Frage | None:
@@ -333,59 +347,78 @@ def create_app(
         return RedirectResponse(url="/?hinweis=Datenordner+eingerichtet", status_code=303)
 
     @app.get("/", response_class=HTMLResponse)
-    def startseite(request: Request, hinweis: str | None = None) -> Any:
+    def startseite(
+        request: Request,
+        hinweis: str | None = None,
+        ordner: str | None = None,
+    ) -> Any:
         paket = _stelle_speicher_bereit(force=False)
         if paket is None:
             return RedirectResponse(url="/setup", status_code=303)
-        _, bestand, ausw = paket
+        speicher, bestand, ausw = paket
+
+        aktiver_ordner = (ordner or "").strip()
 
         # Status je Quiz ermitteln (FA-20)
-        quiz_zeilen: list[QuizZeileView] = []
+        alle_quiz_zeilen: list[QuizZeileView] = []
+        alle_ordner: set[str] = set()
         alle_tags: set[str] = set()
         gesamt_fragen_pool = 0
         for quiz in sorted(bestand.quizze.values(), key=lambda q: q.titel.lower()):
-            gesamt_fragen_pool += len(quiz.fragen)
-            alle_tags.update(quiz.tags)
-            for f in quiz.fragen:
-                alle_tags.update(f.tags)
+            rel_ordner = _quiz_unterordner(quiz, speicher.datenordner)
+            if rel_ordner:
+                alle_ordner.add(rel_ordner)
 
             passende = [s for s in bestand.sitzungen.values() if s.quiz_id == quiz.quiz_id]
             if not passende:
-                quiz_zeilen.append(QuizZeileView(quiz=quiz, status_code="neu", status_label="Neu"))
-                continue
-
-            letzte = passende[0]
-            if letzte.status == "in_bearbeitung":
-                quiz_zeilen.append(
-                    QuizZeileView(
+                zeile = QuizZeileView(
+                    quiz=quiz, ordner=rel_ordner, status_code="neu", status_label="Neu"
+                )
+            else:
+                letzte = passende[0]
+                if letzte.status == "in_bearbeitung":
+                    zeile = QuizZeileView(
                         quiz=quiz,
+                        ordner=rel_ordner,
                         status_code="in_bearbeitung",
                         status_label="In Bearbeitung",
                         letzte_sitzung_id=letzte.sitzung_id,
                     )
-                )
-            elif ist_sitzung_bewertet(letzte, bestand.bewertungen):
-                bew = bestand.bewertungen.get(letzte.sitzung_id)
-                err, mx, quote = berechne_sitzung_punkte(letzte, bew)
-                quiz_zeilen.append(
-                    QuizZeileView(
+                elif ist_sitzung_bewertet(letzte, bestand.bewertungen):
+                    bew = bestand.bewertungen.get(letzte.sitzung_id)
+                    err, mx, quote = berechne_sitzung_punkte(letzte, bew)
+                    zeile = QuizZeileView(
                         quiz=quiz,
+                        ordner=rel_ordner,
                         status_code="bewertet",
                         status_label="Bewertet",
                         letzte_sitzung_id=letzte.sitzung_id,
                         quote_prozent=round(quote * 100) if quote is not None else None,
                         punkte_text=f"{formatiere_zahl(err)} / {formatiere_zahl(mx)} P.",
                     )
-                )
-            else:
-                quiz_zeilen.append(
-                    QuizZeileView(
+                else:
+                    zeile = QuizZeileView(
                         quiz=quiz,
+                        ordner=rel_ordner,
                         status_code="wartet",
                         status_label="Wartet auf Bewertung",
                         letzte_sitzung_id=letzte.sitzung_id,
                     )
-                )
+
+            alle_quiz_zeilen.append(zeile)
+            gesamt_fragen_pool += len(quiz.fragen)
+            alle_tags.update(quiz.tags)
+            for f in quiz.fragen:
+                alle_tags.update(f.tags)
+
+        if aktiver_ordner:
+            quiz_zeilen = [
+                z
+                for z in alle_quiz_zeilen
+                if z.ordner == aktiver_ordner or z.ordner.startswith(f"{aktiver_ordner}/")
+            ]
+        else:
+            quiz_zeilen = alle_quiz_zeilen
 
         # Neueste Bewertung fuer Empfehlungen-Kasten (FA-21)
         neueste_bewertung = None
@@ -418,6 +451,8 @@ def create_app(
                 "config": zustand.config,
                 "hinweis": hinweis,
                 "quiz_zeilen": quiz_zeilen,
+                "alle_ordner": sorted(alle_ordner),
+                "aktiver_ordner": aktiver_ordner,
                 "alle_tags": sorted(alle_tags),
                 "gesamt_fragen_pool": gesamt_fragen_pool,
                 "schwache_anzahl": schwache_anzahl,
@@ -464,6 +499,7 @@ def create_app(
     @app.post("/auswahl/starten")
     def auswahl_starten(
         quiz_ids: list[str] = Form(default=[]),
+        ordner_liste: list[str] = Form(default=[]),
         tags: list[str] = Form(default=[]),
         typen: list[str] = Form(default=[]),
         anzahl: int = Form(default=10),
@@ -479,6 +515,7 @@ def create_app(
         erlaubte_typen = set(typen) if typen else {"mc", "frei", "karte"}
         gesuchte_tags = {t.strip() for t in tags if t.strip()}
         gesuchte_quizze = {q.strip() for q in quiz_ids if q.strip()}
+        gesuchte_ordner = {o.strip() for o in ordner_liste if o.strip()}
         nur_schwach_aktiv = bool(nur_schwache)
         schwache_ids = _sammle_schwache_frage_ids(bestand) if nur_schwach_aktiv else set()
 
@@ -486,6 +523,12 @@ def create_app(
         for quiz in bestand.quizze.values():
             if gesuchte_quizze and quiz.quiz_id not in gesuchte_quizze:
                 continue
+            if gesuchte_ordner:
+                rel_ordner = _quiz_unterordner(quiz, speicher.datenordner)
+                if not any(
+                    rel_ordner == o or rel_ordner.startswith(f"{o}/") for o in gesuchte_ordner
+                ):
+                    continue
             for frage in quiz.fragen:
                 if frage.typ not in erlaubte_typen:
                     continue

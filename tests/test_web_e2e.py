@@ -222,3 +222,24 @@ def test_eigene_klausur_fragenset_generator(tmp_path: Path) -> None:
     assert "Frage 1" in r_klausur.text
     assert "Frage 2" in r_klausur.text
     assert "Frage 3" not in r_klausur.text  # Nur 2 Karteikarten haben Tag art9
+
+
+def test_fach_unterordner_filter(tmp_path: Path) -> None:
+    client, daten, _ = _erzeuge_client(tmp_path)
+    (daten / "quizze" / "3-semester" / "it-recht").mkdir(parents=True)
+    (daten / "quizze" / "3-semester" / "it-sicherheit").mkdir(parents=True)
+
+    (daten / "quizze" / "3-semester" / "it-recht" / "dsgvo.md").write_text(
+        (BEISPIELE / "quiz_gueltig.md").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (daten / "quizze" / "3-semester" / "it-sicherheit" / "multi.md").write_text(
+        MEHRFACH_QUIZ, encoding="utf-8"
+    )
+
+    r_all = client.get("/")
+    assert "3-semester/it-recht" in r_all.text
+    assert "3-semester/it-sicherheit" in r_all.text
+
+    r_filtered = client.get("/?ordner=3-semester/it-sicherheit")
+    assert "Mehrfachauswahl &amp; Karteikarte" in r_filtered.text
+    assert "DSGVO – Erlaubnisgrundlagen" not in r_filtered.text
