@@ -77,7 +77,7 @@
     <ol style="padding-left:1.3rem; margin:0.25rem 0 0;">
       {% for emp in bewertung.empfehlungen %}
       <li style="margin-bottom:0.55rem;">
-        {{ emp.text }}
+        {{ emp.text|md_inline }}
         {% if emp.tags %}
         <div class="tag-list" style="margin-top:0.2rem;">
           {% for t in emp.tags %}<span class="tag">{{ t }}</span>{% endfor %}

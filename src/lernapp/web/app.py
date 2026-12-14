@@ -40,7 +40,7 @@ from lernapp.formate.gemeinsam import formatiere_zahl
 from lernapp.formate.modelle import Antwort, Frage, GemeldeteFrage, Quiz, Sitzung
 from lernapp.formate.sitzung import erstelle_sitzung_aus_quiz
 from lernapp.speicher import Bestand, Speicher
-from lernapp.web.markdown_render import render_markdown
+from lernapp.web.markdown_render import render_markdown, render_markdown_inline
 
 WEB_DIR = Path(__file__).parent
 TEMPLATES_DIR = WEB_DIR / "templates"
@@ -257,6 +257,7 @@ def create_app(
 
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["md"] = render_markdown
+    templates.env.filters["md_inline"] = render_markdown_inline
     templates.env.filters["zahl"] = formatiere_zahl
     templates.env.filters["prozent"] = lambda v: "–" if v is None else f"{round(v * 100)} %"
 

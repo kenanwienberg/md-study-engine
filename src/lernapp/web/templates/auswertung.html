@@ -110,7 +110,7 @@
     <ol style="padding-left:1.25rem; margin:0.25rem 0 0;">
       {% for oe in auswertung.offene_empfehlungen %}
       <li style="margin-bottom:0.55rem;">
-        <span class="muted">({{ oe.datum }})</span> {{ oe.empfehlung.text }}
+        <span class="muted">({{ oe.datum }})</span> {{ oe.empfehlung.text|md_inline }}
         {% if oe.empfehlung.tags %}
         <div class="tag-list" style="margin-top:0.2rem;">
           {% for t in oe.empfehlung.tags %}<span class="tag">{{ t }}</span>{% endfor %}

@@ -72,3 +72,19 @@ def render_markdown(text: str | None) -> Markup:
         link_rel="noopener noreferrer",
     )
     return Markup(sauber)
+
+
+def render_markdown_inline(text: str | None) -> Markup:
+    """Rendert Inline-Markdown (Fett, Kursiv, Code, Wikilinks) sicher ohne <p>-Wrapper."""
+    if not text:
+        return Markup("")
+    mit_wikilinks = _ersetze_wikilinks(text)
+    roh_html = _MD.renderInline(mit_wikilinks)
+    sauber = nh3.clean(
+        roh_html,
+        tags=ERLAUBTE_TAGS,
+        attributes=ERLAUBTE_ATTRIBUTE,
+        url_schemes={"http", "https", "mailto"},
+        link_rel="noopener noreferrer",
+    )
+    return Markup(sauber)
