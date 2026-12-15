@@ -1,7 +1,199 @@
 {% extends "base.html" %}
 {% block title %}Home – Markdown Mock Exam Server{% endblock %}
+{% block body_class %}page-home{% endblock %}
+{% block tab_title %}{{ active_folder.split('/')[-1] if active_folder else 'Study Workspace' }}{% endblock %}
+
+{% block topbar_actions %}
+<form action="/reload" method="post" style="margin:0;">
+  <button type="submit" class="btn btn-sm btn-pill" title="Reload quizzes, sessions, and reviews from disk">
+    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+      <path d="M21 3v6h-6"/>
+    </svg>
+    <span>Reload Folder</span>
+  </button>
+</form>
+{% if total_question_pool > 0 %}
+<a href="#custom-exam" class="icon-btn-accent" title="Build a Custom Mock Exam" aria-label="Jump to Custom Mock Exam Builder">
+  <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 5v14"/><path d="M5 12h14"/>
+  </svg>
+</a>
+{% endif %}
+{% endblock %}
+
+{% block sidebar_search %}
+<div class="sidebar-search">
+  <div class="search-pill">
+    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"/>
+      <path d="m20 20-3.5-3.5"/>
+    </svg>
+    <input type="search" id="quiz-filter-input" placeholder="Filter quizzes &amp; tags…" aria-label="Filter quizzes and tags">
+  </div>
+</div>
+{% endblock %}
+
+{% block sidebar_extra %}
+{% if all_folders %}
+<div class="sidebar-section">
+  <div class="sidebar-section-label">Subjects</div>
+  <a href="/" class="sidebar-item">
+    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+    </svg>
+    <span class="sidebar-item-label">All Subjects</span>
+    <span class="sidebar-item-meta">{{ total_question_pool }}</span>
+  </a>
+
+  {% set ns = namespace(rendered=[]) %}
+  {% for f in all_folders %}
+    {% set parts = f.split('/') %}
+    {% for i in range(parts|length - 1) %}
+      {% set prefix = parts[:i+1]|join('/') %}
+      {% if prefix not in ns.rendered %}
+        {% set _ = ns.rendered.append(prefix) %}
+        <a
+          href="/?folder={{ prefix|urlencode }}"
+          class="sidebar-item tree-group {{ 'active' if active_folder == prefix else '' }}"
+          style="padding-left: {{ 0.65 + i * 0.85 }}rem;"
+          title="{{ prefix }}"
+        >
+          <svg class="tree-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"/>
+          </svg>
+          <span class="sidebar-item-label">{{ parts[i] }}</span>
+        </a>
+      {% endif %}
+    {% endfor %}
+    {% if f not in ns.rendered %}
+      {% set _ = ns.rendered.append(f) %}
+      {% set depth = parts|length - 1 %}
+      <a
+        href="/?folder={{ f|urlencode }}"
+        class="sidebar-item tree-leaf {{ 'active' if active_folder == f else '' }}"
+        style="padding-left: {{ 0.65 + depth * 0.85 + (0.75 if depth > 0 else 0) }}rem;"
+        title="{{ f }}"
+      >
+        <span class="sidebar-item-label">{{ parts[-1] }}</span>
+      </a>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if open_sessions or awaiting %}
+<div class="sidebar-section">
+  <div class="sidebar-section-label">Queue</div>
+  {% if open_sessions %}
+  <a href="#open-exams" class="sidebar-item">
+    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/>
+      <polyline points="12 7 12 12 15 14"/>
+    </svg>
+    <span class="sidebar-item-label">Open Exams</span>
+    <span class="sidebar-item-meta">{{ open_sessions|length }}</span>
+  </a>
+  {% endif %}
+  {% if awaiting %}
+  <a href="#awaiting-review" class="sidebar-item">
+    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 20h9"/>
+      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+    </svg>
+    <span class="sidebar-item-label">Awaiting Review</span>
+    <span class="sidebar-item-meta is-warn">{{ awaiting|length }}</span>
+  </a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
 
 {% block content %}
+{% if active_folder %}
+<nav class="breadcrumb-nav" aria-label="Breadcrumb">
+  <a href="/">Study Workspace</a>
+  <span aria-hidden="true">›</span>
+  <span>{{ active_folder }}</span>
+</nav>
+{% endif %}
+
+<div class="doc-header">
+  <div>
+    <h1 class="doc-title">{{ active_folder.split('/')[-1] if active_folder else 'Study Workspace' }}</h1>
+    <p class="doc-subtitle">
+      {% if active_folder %}
+      Showing quizzes in <code>{{ active_folder }}</code>
+      {% else %}
+      Local-first Markdown mock exams, flashcards, and LLM weakness analytics
+      {% endif %}
+    </p>
+  </div>
+</div>
+
+<!-- Obsidian-style Properties Summary -->
+<section class="props-panel" aria-label="Workspace properties">
+  <div class="props-row">
+    <div class="props-key">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+        <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+      </svg>
+      <span>overview</span>
+    </div>
+    <div class="props-val">
+      <span class="props-stat"><strong>{{ quiz_rows|length }}</strong> {{ 'quiz' if quiz_rows|length == 1 else 'quizzes' }}</span>
+      <span class="muted">·</span>
+      <span class="props-stat"><strong>{{ total_question_pool }}</strong> questions</span>
+      {% if analytics and analytics.overall_score is not none %}
+      <span class="muted">·</span>
+      <span class="props-stat"><strong>{{ analytics.overall_score|pct }}</strong> overall</span>
+      {% endif %}
+      {% if awaiting %}
+      <span class="muted">·</span>
+      <span class="badge badge-awaiting">{{ awaiting|length }} awaiting review</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if all_tags %}
+  <div class="props-row">
+    <div class="props-key">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/>
+        <circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>
+      </svg>
+      <span>tags</span>
+    </div>
+    <div class="props-val">
+      <div class="tag-list">
+        {% for t in all_tags[:8] %}
+        <button type="button" class="tag" data-quick-tag="{{ t }}">{{ t }}</button>
+        {% endfor %}
+        {% if all_tags|length > 8 %}
+        <span class="muted" style="font-size:0.76rem;">+{{ all_tags|length - 8 }} more</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if active_folder %}
+  <div class="props-row">
+    <div class="props-key">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+      </svg>
+      <span>subject</span>
+    </div>
+    <div class="props-val">
+      <code>{{ active_folder }}</code>
+      <a href="/" style="font-size:0.8rem;">Show all subjects</a>
+    </div>
+  </div>
+  {% endif %}
+</section>
+
 {% if notice %}
 <div class="alert alert-info">{{ notice }}</div>
 {% endif %}
@@ -17,15 +209,15 @@
 </div>
 {% endif %}
 
-<div class="grid-2">
+<div class="home-grid">
   <div>
     {% if open_sessions %}
-    <div class="card">
+    <section id="open-exams" class="callout-accent">
       <h2>Resume Open Exams</h2>
       {% for s in open_sessions %}
       <div class="quiz-row">
         <div>
-          <strong>{{ s.quiz_title }}</strong>
+          <strong class="quiz-title">{{ s.quiz_title }}</strong>
           <div class="quiz-meta">
             <span class="badge badge-in_progress">In Progress</span>
             <span>{{ s.answers|length }} {{ 'question' if s.answers|length == 1 else 'questions' }}</span>
@@ -33,82 +225,91 @@
           </div>
         </div>
         <div class="quiz-actions">
-          <a href="/session/{{ s.session_id }}" class="btn btn-primary btn-sm">Resume</a>
+          <a href="/session/{{ s.session_id }}" class="btn btn-primary btn-sm btn-pill">Resume</a>
         </div>
       </div>
       {% endfor %}
-    </div>
+    </section>
     {% endif %}
 
-    <div class="card">
-      <h2>
-        <span>Available Quizzes</span>
-        <span class="muted" style="font-weight:400;">{{ quiz_rows|length }} {{ 'quiz' if quiz_rows|length == 1 else 'quizzes' }} · {{ total_question_pool }} questions</span>
-      </h2>
+    <section class="section-block">
+      <div class="section-heading">
+        <h2>Available Quizzes</h2>
+        <span class="muted">{{ quiz_rows|length }} {{ 'quiz' if quiz_rows|length == 1 else 'quizzes' }} · {{ total_question_pool }} questions</span>
+      </div>
 
       {% if all_folders %}
-      <div class="chip-group" style="margin-bottom:0.85rem;">
-        <a href="/" class="btn btn-sm {{ 'btn-primary' if not active_folder else '' }}">All Subjects</a>
+      <div class="chip-group" style="margin-bottom:0.95rem;">
+        <a href="/" class="btn btn-sm btn-pill {{ 'btn-primary' if not active_folder else '' }}">All Subjects</a>
         {% for f in all_folders %}
-        <a href="/?folder={{ f|urlencode }}" class="btn btn-sm {{ 'btn-primary' if active_folder == f else '' }}">{{ f }}</a>
+        <a href="/?folder={{ f|urlencode }}" class="btn btn-sm btn-pill {{ 'btn-primary' if active_folder == f else '' }}">{{ f }}</a>
         {% endfor %}
       </div>
       {% endif %}
 
       {% if not quiz_rows %}
-      <p class="muted">
+      <div class="empty-state">
         No valid quizzes found in <code>{{ config.data_dir }}/quizzes/</code> yet.
         Have your LLM create a quiz following <code>FORMAT.md</code> and click
         <strong>Reload Folder</strong> above.
-      </p>
-      {% else %}
-      {% for row in quiz_rows %}
-      <div class="quiz-row">
-        <div>
-          <strong>{{ row.quiz.title }}</strong>
-          <div class="quiz-meta">
-            {% if row.folder %}
-            <span class="badge">{{ row.folder }}</span>
-            {% endif %}
-            <span class="badge badge-{{ row.status_code }}">{{ row.status_label }}</span>
-            {% if row.score_pct is not none %}
-            <span><strong>{{ row.score_pct }}%</strong> ({{ row.points_text }})</span>
-            {% endif %}
-            <span>{{ row.quiz.questions|length }} {{ 'question' if row.quiz.questions|length == 1 else 'questions' }}</span>
-            {% if row.quiz.time_min %}
-            <span>{{ row.quiz.time_min }} min</span>
-            {% endif %}
-          </div>
-          {% if row.quiz.tags %}
-          <div class="tag-list" style="margin-top:0.35rem;">
-            {% for t in row.quiz.tags %}
-            <span class="tag">{{ t }}</span>
-            {% endfor %}
-          </div>
-          {% endif %}
-        </div>
-
-        <div class="quiz-actions">
-          {% if row.status_code == 'in_progress' and row.latest_session_id %}
-          <a href="/session/{{ row.latest_session_id }}" class="btn btn-primary btn-sm">Resume</a>
-          {% elif row.latest_session_id %}
-          <a href="/session/{{ row.latest_session_id }}" class="btn btn-sm">Results</a>
-          {% endif %}
-          <form method="post" action="/quiz/{{ row.quiz.quiz_id }}/start" style="margin:0;">
-            <button type="submit" class="btn {{ 'btn-primary' if row.status_code != 'in_progress' else '' }} btn-sm">
-              Start Exam
-            </button>
-          </form>
-        </div>
       </div>
-      {% endfor %}
+      {% else %}
+      <div class="quiz-list" id="quiz-list">
+        {% for row in quiz_rows %}
+        <div
+          class="quiz-row"
+          data-quiz-item
+          data-search="{{ (row.quiz.title ~ ' ' ~ row.folder ~ ' ' ~ (row.quiz.tags|join(' ')))|lower }}"
+        >
+          <div style="min-width:0; flex:1;">
+            <div class="quiz-title">{{ row.quiz.title }}</div>
+            <div class="quiz-meta">
+              {% if row.folder %}
+              <span class="badge">{{ row.folder }}</span>
+              {% endif %}
+              <span class="badge badge-{{ row.status_code }}">{{ row.status_label }}</span>
+              {% if row.score_pct is not none %}
+              <span><strong>{{ row.score_pct }}%</strong> ({{ row.points_text }})</span>
+              {% endif %}
+              <span>{{ row.quiz.questions|length }} {{ 'question' if row.quiz.questions|length == 1 else 'questions' }}</span>
+              {% if row.quiz.time_min %}
+              <span>{{ row.quiz.time_min }} min</span>
+              {% endif %}
+            </div>
+            {% if row.quiz.tags %}
+            <div class="tag-list" style="margin-top:0.42rem;">
+              {% for t in row.quiz.tags %}
+              <span class="tag">{{ t }}</span>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+
+          <div class="quiz-actions">
+            {% if row.status_code == 'in_progress' and row.latest_session_id %}
+            <a href="/session/{{ row.latest_session_id }}" class="btn btn-primary btn-sm btn-pill">Resume</a>
+            {% elif row.latest_session_id %}
+            <a href="/session/{{ row.latest_session_id }}" class="btn btn-sm btn-pill">Results</a>
+            {% endif %}
+            <form method="post" action="/quiz/{{ row.quiz.quiz_id }}/start" style="margin:0;">
+              <button type="submit" class="btn btn-subtle btn-sm btn-pill">
+                Start Exam
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div id="quiz-filter-empty" class="empty-state" hidden style="margin-top:0.75rem;">
+        No quizzes match your filter.
+      </div>
       {% endif %}
-    </div>
+    </section>
 
     {% if total_question_pool > 0 %}
-    <div class="card">
+    <section id="custom-exam" class="inset-panel">
       <h2>Build a Custom Mock Exam</h2>
-      <p class="muted" style="margin-top:-0.35rem;">
+      <p class="muted" style="margin:-0.25rem 0 1rem;">
         Assemble a mixed mock exam from your entire question pool by subject, topic tag, question type, and time limit.
       </p>
       <form method="post" action="/custom/start">
@@ -143,7 +344,7 @@
         </div>
         {% endif %}
 
-        <div class="grid-2" style="grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+        <div class="form-grid-2">
           <div class="form-row">
             <label for="count">Number of Questions</label>
             <input type="number" id="count" name="count" min="1" max="{{ total_question_pool }}" value="{{ [10, total_question_pool]|min }}">
@@ -163,66 +364,69 @@
         </div>
         {% endif %}
 
-        <button type="submit" class="btn btn-primary">Start Custom Exam</button>
+        <button type="submit" class="btn btn-primary btn-pill">Start Custom Exam</button>
       </form>
-    </div>
+    </section>
     {% endif %}
   </div>
 
   <div>
-    <div class="card">
-      <h2>Recommendations (Latest Review)</h2>
-      {% if latest_review and latest_review.recommendations %}
-      <ol style="padding-left: 1.25rem; margin: 0.25rem 0;">
-        {% for rec in latest_review.recommendations %}
-        <li style="margin-bottom: 0.55rem;">
-          {{ rec.text|md_inline }}
-          {% if rec.tags %}
-          <div class="tag-list" style="margin-top:0.2rem;">
-            {% for t in rec.tags %}<span class="tag">{{ t }}</span>{% endfor %}
-          </div>
-          {% endif %}
-        </li>
-        {% endfor %}
-      </ol>
-      <p class="muted" style="margin-bottom:0;">
-        From <a href="/session/{{ latest_review.session_id }}">{{ latest_review.session_id }}</a> ({{ latest_review.date }})
-      </p>
-      {% else %}
-      <p class="muted" style="margin:0;">No LLM recommendations recorded yet.</p>
-      {% endif %}
-    </div>
-
-    <div class="card">
-      <h2>Awaiting Review ({{ awaiting|length }})</h2>
+    <section id="awaiting-review" class="inset-panel">
+      <h2>
+        <span>Awaiting Review</span>
+        {% if awaiting %}<span class="badge badge-awaiting">{{ awaiting|length }}</span>{% endif %}
+      </h2>
       {% if awaiting %}
-      <p class="muted" style="margin-top:-0.35rem;">
+      <p class="muted" style="margin:-0.25rem 0 0.85rem;">
         Copy the filename or grading prompt for your LLM, then click <strong>Reload Folder</strong> above.
       </p>
       {% for item in awaiting %}
       <div class="copy-row">
-        <div>
-          <a href="/session/{{ item.session.session_id }}"><strong>{{ item.session.quiz_title }}</strong></a><br>
-          <code>{{ item.filename }}</code>
+        <div class="copy-row-header">
+          <a href="/session/{{ item.session.session_id }}" style="color:var(--text);"><strong>{{ item.session.quiz_title }}</strong></a>
+          <code class="copy-row-path" title="{{ item.filename }}">{{ item.filename }}</code>
         </div>
-        <div style="display:flex; gap:0.35rem;">
-          <button type="button" class="btn btn-sm" data-copy="{{ item.filename }}">Filename</button>
-          <button type="button" class="btn btn-sm btn-primary" data-copy="{{ item.prompt }}">Prompt</button>
+        <div class="copy-row-actions">
+          <button type="button" class="btn btn-sm btn-pill" data-copy="{{ item.filename }}">Filename</button>
+          <button type="button" class="btn btn-sm btn-primary btn-pill" data-copy="{{ item.prompt }}">Prompt</button>
         </div>
       </div>
       {% endfor %}
       {% else %}
       <p class="muted" style="margin:0;">No submitted sessions are waiting for review.</p>
       {% endif %}
-    </div>
+    </section>
+
+    <section class="inset-panel">
+      <h2>Recommendations (Latest Review)</h2>
+      {% if latest_review and latest_review.recommendations %}
+      <ol class="rec-list">
+        {% for rec in latest_review.recommendations %}
+        <li>
+          {{ rec.text|md_inline }}
+          {% if rec.tags %}
+          <div class="tag-list" style="margin-top:0.25rem;">
+            {% for t in rec.tags %}<span class="tag">{{ t }}</span>{% endfor %}
+          </div>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      <p class="muted" style="margin:0.75rem 0 0;">
+        From <a href="/session/{{ latest_review.session_id }}">{{ latest_review.session_id }}</a> ({{ latest_review.date }})
+      </p>
+      {% else %}
+      <p class="muted" style="margin:0;">No LLM recommendations recorded yet.</p>
+      {% endif %}
+    </section>
 
     {% if recent_sessions %}
-    <div class="card">
+    <section class="inset-panel">
       <h2>Recent Sessions</h2>
       {% for s in recent_sessions %}
-      <div class="quiz-row" style="padding: 0.55rem 0;">
-        <div>
-          <a href="/session/{{ s.session_id }}"><strong>{{ s.quiz_title }}</strong></a>
+      <div class="quiz-row">
+        <div style="min-width:0; flex:1;">
+          <a href="/session/{{ s.session_id }}" style="color:var(--text);"><strong>{{ s.quiz_title }}</strong></a>
           <div class="quiz-meta">
             <span>{{ s.started_at[:10] }}</span>
             {% if s.status == 'in_progress' %}
@@ -234,10 +438,10 @@
             {% endif %}
           </div>
         </div>
-        <a href="/session/{{ s.session_id }}" class="btn btn-sm">Open</a>
+        <a href="/session/{{ s.session_id }}" class="btn btn-sm btn-pill">Open</a>
       </div>
       {% endfor %}
-    </div>
+    </section>
     {% endif %}
   </div>
 </div>

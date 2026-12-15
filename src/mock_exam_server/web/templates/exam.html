@@ -1,7 +1,91 @@
 {% extends "base.html" %}
 {% block title %}Exam: {{ session.quiz_title }} – Markdown Mock Exam Server{% endblock %}
+{% block body_class %}page-exam{% endblock %}
+{% block tab_title %}{{ session.quiz_title }}{% endblock %}
+
+{% block topbar_actions %}
+<button type="button" class="btn btn-sm btn-pill" data-action="save-disk">Save to Folder</button>
+<button type="button" class="btn btn-ok btn-sm btn-pill" data-action="submit-exam">Submit Exam</button>
+{% endblock %}
+
+{% block sidebar_override %}
+<div class="sidebar-header">
+  <a href="/" class="exam-back-link">
+    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m15 18-6-6 6-6"/>
+    </svg>
+    <span>All Quizzes</span>
+  </a>
+  <button type="button" class="icon-btn" data-toggle-sidebar title="Toggle sidebar" aria-label="Toggle sidebar">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <rect width="18" height="18" x="3" y="3" rx="3"/>
+      <path d="M9 3v18"/>
+    </svg>
+  </button>
+</div>
+
+<div class="exam-sidebar-body">
+  <div>
+    <div class="exam-sidebar-title">{{ session.quiz_title }}</div>
+    <div class="muted" style="margin-top:0.2rem; font-size:0.8rem;">
+      {% if session.time_min %}Time limit: {{ session.time_min }} min{% else %}No time limit{% endif %}
+    </div>
+  </div>
+
+  <div id="exam-timer" class="timer-box">--:--</div>
+
+  <div>
+    <div class="progress-track" aria-hidden="true">
+      <div id="exam-progress-fill" class="progress-fill"></div>
+    </div>
+    <div id="progress-counter" class="muted" style="text-align:center; font-size:0.8rem;">
+      0 / {{ question_views|length }} answered
+    </div>
+  </div>
+
+  <div>
+    <div class="sidebar-section-label" style="padding-left:0; padding-top:0;">Questions</div>
+    <div class="question-nav-grid" aria-label="Question list">
+      {% for qv in question_views %}
+      <a href="#question-{{ qv.num }}" class="question-nav-btn" data-num="{{ qv.num }}">{{ qv.num }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="exam-sidebar-actions">
+    <button type="button" id="btn-save-disk" class="btn">Save to Folder (⌘/Ctrl+S)</button>
+    <button type="button" id="btn-submit-exam" class="btn btn-ok">Submit Exam</button>
+    <div id="save-status" class="save-status">Ready</div>
+  </div>
+</div>
+
+<div class="sidebar-footer">
+  <span class="muted" style="font-size:0.75rem;">Exam Focus</span>
+  <div class="sidebar-footer-actions">
+    <button type="button" class="icon-btn" data-toggle-theme title="Switch light / dark theme" aria-label="Switch light or dark theme">
+      <svg class="icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+      </svg>
+      <svg class="icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+      </svg>
+    </button>
+  </div>
+</div>
+{% endblock %}
 
 {% block content %}
+<div class="doc-header">
+  <div>
+    <h1 class="doc-title">{{ session.quiz_title }}</h1>
+    <p class="doc-subtitle">
+      {{ question_views|length }} {{ 'question' if question_views|length == 1 else 'questions' }}
+      · {% if session.time_min %}Time limit: {{ session.time_min }} min{% else %}No time limit{% endif %}
+    </p>
+  </div>
+</div>
+
 <div class="alert alert-warn" id="conflict-warning" hidden></div>
 <div class="alert alert-warn" id="time-expired-notice" {{ '' if session.overtime_s else 'hidden' }}>
   <strong>Time limit exceeded.</strong> You can keep working and submit anytime – overtime is recorded in the session file.
@@ -12,129 +96,103 @@
 </div>
 {% endif %}
 
-<div class="exam-layout">
-  <aside class="exam-sidebar">
-    <div class="card">
-      <div style="font-weight:700; margin-bottom:0.45rem;">{{ session.quiz_title }}</div>
-      <div class="muted" style="margin-bottom:0.6rem;">
-        {% if session.time_min %}Time limit: {{ session.time_min }} min{% else %}No time limit{% endif %}
-      </div>
-
-      <div id="exam-timer" class="timer-box">--:--</div>
-      <div id="progress-counter" class="muted" style="text-align:center;">0 / {{ question_views|length }} answered</div>
-
-      <div class="question-nav-grid" aria-label="Question list">
-        {% for qv in question_views %}
-        <a href="#question-{{ qv.num }}" class="question-nav-btn" data-num="{{ qv.num }}">{{ qv.num }}</a>
-        {% endfor %}
-      </div>
-
-      <div style="display:flex; flex-direction:column; gap:0.5rem;">
-        <button type="button" id="btn-save-disk" class="btn">Save to Folder (⌘/Ctrl+S)</button>
-        <button type="button" id="btn-submit-exam" class="btn btn-ok">Submit Exam</button>
-      </div>
-      <div id="save-status" class="save-status">Ready</div>
-    </div>
-  </aside>
-
-  <form
-    id="exam-form"
-    data-session-id="{{ session.session_id }}"
-    data-time-min="{{ session.time_min or '' }}"
-    data-duration-s="{{ session.duration_s or 0 }}"
-    data-overtime-s="{{ session.overtime_s or 0 }}"
-    onsubmit="return false;"
+<form
+  id="exam-form"
+  data-session-id="{{ session.session_id }}"
+  data-time-min="{{ session.time_min or '' }}"
+  data-duration-s="{{ session.duration_s or 0 }}"
+  data-overtime-s="{{ session.overtime_s or 0 }}"
+  onsubmit="return false;"
+>
+  {% for qv in question_views %}
+  {% set a = qv.answer %}
+  <section
+    id="question-{{ qv.num }}"
+    class="question-card"
+    data-num="{{ qv.num }}"
+    data-answer-id="{{ a.answer_id }}"
+    data-type="{{ a.type }}"
   >
-    {% for qv in question_views %}
-    {% set a = qv.answer %}
-    <section
-      id="question-{{ qv.num }}"
-      class="card question-card"
-      data-num="{{ qv.num }}"
-      data-answer-id="{{ a.answer_id }}"
-      data-type="{{ a.type }}"
-    >
-      <div class="question-header">
-        <div>
-          <span class="question-num">Question {{ qv.num }}</span>
-          <span class="badge" style="margin-left:0.4rem;">
-            {% if a.type == 'mc' %}Multiple Choice{% elif a.type == 'free' %}Free-text{% else %}Flashcard{% endif %}
-          </span>
-          {% if qv.is_multi %}
-          <span class="badge badge-in_progress" style="margin-left:0.3rem;">Multiple answers correct</span>
-          {% endif %}
-        </div>
-        <div class="muted">
-          {{ a.max_points|num }} pts · <code>{{ a.question_id }}</code>
-        </div>
-      </div>
-
-      <div class="md-body" style="margin-bottom: 1rem;">
-        {{ qv.question_md|md }}
-      </div>
-
-      {% if a.type == 'mc' %}
-      <div role="group" aria-label="Answer options Question {{ qv.num }}">
-        {% for letter, opt_text in qv.options %}
-        <label class="mc-option">
-          <input
-            type="{{ 'checkbox' if qv.is_multi else 'radio' }}"
-            name="mc-{{ a.answer_id }}"
-            value="{{ letter }}"
-            data-mc-opt
-            {{ 'checked' if letter in a.selected else '' }}
-          >
-          <span>{{ opt_text|md_inline }}</span>
-        </label>
-        {% endfor %}
-      </div>
-      <div style="margin-top: 0.6rem;">
-        <label class="chip">
-          <input type="checkbox" data-guessed {{ 'checked' if a.guessed else '' }}>
-          Guessed / unsure
-        </label>
-      </div>
-      {% else %}
-      <div>
-        {% if a.type == 'card' %}
-        <p class="muted" style="margin: 0 0 0.4rem; font-size:0.84rem;">
-          Answer this flashcard in your own words – after submitting, you'll see the reference solution and your LLM can grade your explanation.
-        </p>
+    <div class="question-header">
+      <div class="question-header-left">
+        <span class="question-num">Question {{ qv.num }}</span>
+        <span class="badge">
+          {% if a.type == 'mc' %}Multiple Choice{% elif a.type == 'free' %}Free-text{% else %}Flashcard{% endif %}
+        </span>
+        {% if qv.is_multi %}
+        <span class="badge badge-in_progress">Multiple answers correct</span>
         {% endif %}
-        <textarea
-          data-freetext
-          placeholder="Your answer …"
-          aria-label="Answer to Question {{ qv.num }}"
-        >{{ a.answer_text or '' }}</textarea>
       </div>
-      {% endif %}
-
-      <details class="report-details" {{ 'open' if qv.reported else '' }}>
-        <summary>Report question (wrong answer / unclear)</summary>
-        <div style="display:grid; grid-template-columns: 180px 1fr; gap:0.5rem; margin-top:0.5rem;">
-          <select data-report-reason aria-label="Report reason">
-            <option value="unclear" {{ 'selected' if qv.reported and qv.reported.reason == 'unclear' else '' }}>Unclear</option>
-            <option value="wrong-solution" {{ 'selected' if qv.reported and qv.reported.reason == 'wrong-solution' else '' }}>Wrong solution</option>
-            <option value="other" {{ 'selected' if qv.reported and qv.reported.reason == 'other' else '' }}>Other</option>
-          </select>
-          <input
-            type="text"
-            data-report-comment
-            placeholder="Brief note for your LLM (optional) …"
-            value="{{ qv.reported.comment if qv.reported else '' }}"
-          >
-        </div>
-      </details>
-    </section>
-    {% endfor %}
-
-    <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
-      <span class="muted">All answers are autosaved locally and synced to your folder.</span>
-      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-        <button type="button" class="btn" data-action="save-disk">Save to Folder</button>
-        <button type="button" class="btn btn-ok" data-action="submit-exam">Submit Exam</button>
+      <div class="muted">
+        {{ a.max_points|num }} pts · <code>{{ a.question_id }}</code>
       </div>
     </div>
-  </form>
-</div>
+
+    <div class="md-body" style="margin-bottom: 1.05rem;">
+      {{ qv.question_md|md }}
+    </div>
+
+    {% if a.type == 'mc' %}
+    <div role="group" aria-label="Answer options Question {{ qv.num }}">
+      {% for letter, opt_text in qv.options %}
+      <label class="mc-option">
+        <input
+          type="{{ 'checkbox' if qv.is_multi else 'radio' }}"
+          name="mc-{{ a.answer_id }}"
+          value="{{ letter }}"
+          data-mc-opt
+          {{ 'checked' if letter in a.selected else '' }}
+        >
+        <span>{{ opt_text|md_inline }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <div style="margin-top: 0.65rem;">
+      <label class="chip">
+        <input type="checkbox" data-guessed {{ 'checked' if a.guessed else '' }}>
+        Guessed / unsure
+      </label>
+    </div>
+    {% else %}
+    <div>
+      {% if a.type == 'card' %}
+      <p class="muted" style="margin: 0 0 0.5rem; font-size:0.83rem;">
+        Answer this flashcard in your own words – after submitting, you'll see the reference solution and your LLM can grade your explanation.
+      </p>
+      {% endif %}
+      <textarea
+        data-freetext
+        placeholder="Write your answer …"
+        aria-label="Answer to Question {{ qv.num }}"
+      >{{ a.answer_text or '' }}</textarea>
+    </div>
+    {% endif %}
+
+    <details class="report-details" {{ 'open' if qv.reported else '' }}>
+      <summary>Report question (wrong answer / unclear)</summary>
+      <div class="report-grid">
+        <select data-report-reason aria-label="Report reason">
+          <option value="unclear" {{ 'selected' if qv.reported and qv.reported.reason == 'unclear' else '' }}>Unclear</option>
+          <option value="wrong-solution" {{ 'selected' if qv.reported and qv.reported.reason == 'wrong-solution' else '' }}>Wrong solution</option>
+          <option value="other" {{ 'selected' if qv.reported and qv.reported.reason == 'other' else '' }}>Other</option>
+        </select>
+        <input
+          type="text"
+          data-report-comment
+          placeholder="Brief note for your LLM (optional) …"
+          value="{{ qv.reported.comment if qv.reported else '' }}"
+        >
+      </div>
+    </details>
+  </section>
+  {% endfor %}
+
+  <div class="exam-bottom-bar">
+    <span class="muted">All answers are autosaved locally and synced to your folder.</span>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+      <button type="button" class="btn btn-pill" data-action="save-disk">Save to Folder</button>
+      <button type="button" class="btn btn-ok btn-pill" data-action="submit-exam">Submit Exam</button>
+    </div>
+  </div>
+</form>
 {% endblock %}
