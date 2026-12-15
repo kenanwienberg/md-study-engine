@@ -18,6 +18,7 @@
   3. **Optional BYOK API / local Ollama:** For power users or self-hosters who want ~5-second fully automatic grading directly inside the app/plugin (Anthropic, Gemini, OpenAI, or free local Ollama), writing the exact same `reviews/<session_id>.md` format.
 
 ## Long-Term Vision: Native Obsidian Plugin
+- Detailed concept, agent-first requirements, and technical plan: [`OBSIDIAN-PLUGIN-IDEAS.md`](OBSIDIAN-PLUGIN-IDEAS.md)
 - **Why move beyond a local server long-term:** Installing Python and launching a local server is the main onboarding hurdle for non-technical students.
 - **Strategic advantage of our format:** Because plain Markdown files defined in [`FORMAT.md`](FORMAT.md) are the single source of truth (no SQLite or backend lock-in), the entire ecosystem (quizzes, sessions, reviews, error types, and LLM workflows) remains **100% compatible** when paired with or replaced by a native **Obsidian plugin**.
 - **Target experience:**
